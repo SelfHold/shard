@@ -165,6 +165,18 @@ func TestSetupFlow(t *testing.T) {
 	if err != nil || !got.Opened || got.Password != "pw1" || got.GroupId != g.Id {
 		t.Fatalf("get secret: %v %v", got, err)
 	}
+	if r, err := s.MoveSecrets(ctx, &pb.MoveSecretsRequest{Ids: []string{put.Id}}); err != nil || r.Changed != 1 {
+		t.Fatalf("move secrets: %v %v", r, err)
+	}
+	if _, err := s.MoveSecrets(ctx, &pb.MoveSecretsRequest{Ids: []string{put.Id}, GroupId: "gone"}); status.Code(err) != codes.NotFound {
+		t.Fatalf("move to an unknown group: %v", err)
+	}
+	if r, err := s.DeleteSecrets(ctx, &pb.DeleteSecretsRequest{Ids: []string{put.Id, g.Id}}); err != nil || r.Changed != 1 {
+		t.Fatalf("delete secrets: %v %v", r, err)
+	}
+	if list, err := s.ListSecrets(ctx, &pb.Empty{}); err != nil || len(list.Entries) != 0 || len(list.Groups) != 1 {
+		t.Fatalf("after deleting: %v %v", list, err)
+	}
 }
 
 // waitReload waits for the background reopen after a vault change.

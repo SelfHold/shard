@@ -56,7 +56,9 @@ class HmTable<T> extends StatefulWidget {
     this.controls = const [],
     this.onRefresh,
     this.header,
-  });
+    this.isPicked,
+    this.onPick,
+  }) : assert((isPicked == null) == (onPick == null));
 
   final List<T> items;
   final List<HmColumn<T>> columns;
@@ -72,6 +74,11 @@ class HmTable<T> extends StatefulWidget {
   final List<Widget> controls; // page actions, left of refresh
   final VoidCallback? onRefresh;
   final Widget? header; // above the controls (e.g. a path bar)
+
+  /// Checkboxes: with both set, every row has one and the header (the
+  /// controls on phones) has one for all [items], on every page.
+  final bool Function(T)? isPicked;
+  final void Function(List<T> items, bool picked)? onPick;
 
   @override
   State<HmTable<T>> createState() => _HmTableState<T>();
@@ -157,6 +164,19 @@ class _HmTableState<T> extends State<HmTable<T>> {
       ],
     );
   }
+
+  Widget _pickAll() {
+    final n = widget.items.where(widget.isPicked!).length;
+    return HmCheckbox(
+      label: tr('Select all', 'Выбрать все'),
+      value: n == 0 ? false : (n == widget.items.length ? true : null),
+      onChanged: (v) => widget.onPick!(widget.items, v),
+    );
+  }
+
+  Widget? _pick(T item) => widget.onPick == null
+      ? null
+      : HmCheckbox(label: tr('Select', 'Выбрать'), value: widget.isPicked!(item), onChanged: (v) => widget.onPick!([item], v));
 
   Widget _controls(Hm hm) {
     final right = [
@@ -250,6 +270,7 @@ class _HmTableState<T> extends State<HmTable<T>> {
           ),
           child: Row(
             children: [
+              if (widget.onPick != null) rows.isEmpty ? const SizedBox(width: 44) : _pickAll(),
               for (final (i, c) in widget.columns.indexed)
                 _cell(c, _HeaderLabel(column: c, active: _sortCol == i, asc: _asc, onTap: c.sortKey == null ? null : () => _sort(i))),
               if (widget.actions != null) SizedBox(width: actionsWidth),
@@ -264,7 +285,9 @@ class _HmTableState<T> extends State<HmTable<T>> {
               last: i == rows.length - 1,
               status: widget.rowStatus?.call(item),
               onTap: widget.onTap == null ? null : () => widget.onTap!(item),
+              picked: widget.isPicked?.call(item) ?? false,
               children: [
+                ?_pick(item),
                 for (final c in widget.columns)
                   _cell(c, DefaultTextStyle(style: HmText.body, overflow: TextOverflow.ellipsis, maxLines: 1, child: c.cell(item))),
                 if (widget.actions != null)
@@ -342,6 +365,13 @@ class _HmTableState<T> extends State<HmTable<T>> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.onPick != null)
+          Row(
+            children: [
+              _pickAll(),
+              Expanded(child: Text(tr('Select all', 'Выбрать все'), style: HmText.small)),
+            ],
+          ),
         for (final item in shown)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -351,6 +381,8 @@ class _HmTableState<T> extends State<HmTable<T>> {
               onTap: widget.onTap,
               actions: widget.actions,
               status: widget.rowStatus?.call(item),
+              picked: widget.isPicked?.call(item) ?? false,
+              pick: _pick(item),
             ),
           ),
         if (shown.length < all.length)
@@ -405,10 +437,11 @@ class _HeaderLabel<T> extends StatelessWidget {
 }
 
 class _GridRow extends StatefulWidget {
-  const _GridRow({required this.children, required this.last, this.onTap, this.status});
+  const _GridRow({required this.children, required this.last, this.onTap, this.status, this.picked = false});
 
   final List<Widget> children;
   final bool last;
+  final bool picked;
   final VoidCallback? onTap;
   final HmStatus? status;
 
@@ -433,7 +466,9 @@ class _GridRowState extends State<_GridRow> {
           duration: const Duration(milliseconds: 150),
           constraints: const BoxConstraints(minHeight: 52),
           decoration: BoxDecoration(
-            color: _hot ? HmColors.tint(HmColors.accent, HmColors.subtle) : Colors.transparent,
+            color: widget.picked
+                ? HmColors.tint(HmColors.accent, HmColors.resting)
+                : (_hot ? HmColors.tint(HmColors.accent, HmColors.subtle) : Colors.transparent),
             border: Border(
               left: stripe == null ? BorderSide.none : BorderSide(color: stripe, width: 3),
               bottom: widget.last ? BorderSide.none : BorderSide(color: HmColors.tint(HmColors.border, 0.5)),
@@ -447,13 +482,15 @@ class _GridRowState extends State<_GridRow> {
 }
 
 class _Card<T> extends StatelessWidget {
-  const _Card({required this.item, required this.columns, this.onTap, this.actions, this.status});
+  const _Card({required this.item, required this.columns, this.onTap, this.actions, this.status, this.picked = false, this.pick});
 
   final T item;
   final List<HmColumn<T>> columns;
   final void Function(T)? onTap;
   final List<Widget> Function(T)? actions;
   final HmStatus? status;
+  final bool picked;
+  final Widget? pick; // the checkbox
 
   @override
   Widget build(BuildContext context) {
@@ -470,7 +507,7 @@ class _Card<T> extends StatelessWidget {
           decoration: BoxDecoration(
             color: HmColors.bg,
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: HmColors.border),
+            border: Border.all(color: picked ? HmColors.accent : HmColors.border),
           ),
           // The status stripe is a separate edge: a rounded border must be one colour.
           foregroundDecoration: status == null
@@ -483,7 +520,14 @@ class _Card<T> extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DefaultTextStyle(style: HmText.bodyStrong, child: columns.first.cell(item)),
+              Row(
+                children: [
+                  ?pick,
+                  Expanded(
+                    child: DefaultTextStyle(style: HmText.bodyStrong, child: columns.first.cell(item)),
+                  ),
+                ],
+              ),
               for (final c in fields) ...[
                 const SizedBox(height: 8),
                 Row(

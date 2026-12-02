@@ -38,8 +38,9 @@ type Server struct {
 	Name         string
 	Group        string // folder, "a/b" nests
 	Host         string
-	Port         int // 0 = 22
+	Port         int // 0 = the protocol's default (SSH 22, RDP 3389)
 	User         string
+	Protocol     secrets.ServerProtocol
 	Auth         secrets.ServerAuth
 	Password     string // only with data
 	SSHKeyID     string
@@ -70,7 +71,7 @@ func serverOf(en secrets.Entry, deviceName string, withData bool) (Server, bool)
 	}
 	out := Server{
 		ID: en.ID, Revision: en.Version, Name: en.Title, Group: sv.Folder, Host: host, Port: port,
-		User: en.Username, Auth: sv.Auth, SSHKeyID: sv.SSHKeyID, HostKeys: sv.HostKeys,
+		User: en.Username, Protocol: sv.Protocol, Auth: sv.Auth, SSHKeyID: sv.SSHKeyID, HostKeys: sv.HostKeys,
 		JumpServerID: sv.JumpServerID, Notes: en.Data.Notes, Tags: sv.Tags,
 		Created: en.Created, Modified: en.Updated, DeviceName: deviceName,
 	}
@@ -220,7 +221,7 @@ func (e *Engine) ServerPut(ctx context.Context, sv Server, base string) (Server,
 	if sv.Port != 0 && sv.Port != 22 {
 		m.URL = fmt.Sprintf("%s:%d", host, sv.Port)
 	}
-	m.Server = &secrets.ServerMeta{Folder: sv.Group, Auth: sv.Auth, SSHKeyID: sv.SSHKeyID,
+	m.Server = &secrets.ServerMeta{Folder: sv.Group, Protocol: sv.Protocol, Auth: sv.Auth, SSHKeyID: sv.SSHKeyID,
 		HostKeys: sv.HostKeys, JumpServerID: sv.JumpServerID, Tags: sv.Tags}
 	d := secrets.Data{Password: sv.Password, Notes: sv.Notes, Extra: sv.Extra}
 	if len(d.Extra) == 0 {

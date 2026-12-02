@@ -314,7 +314,7 @@ class ShardClient extends $grpc.Client {
     return $createUnaryCall(_$setRedundancy, request, options: options);
   }
 
-  /// Password safe: passwords, SSH and web3 keys in groups. Lists carry no
+  /// Password safe: passwords, SSH, GPG and web3 keys in groups. Lists carry no
   /// secret fields; GetSecret opens one entry (show it, then forget it).
   $grpc.ResponseFuture<$0.SecretsReply> listSecrets(
     $0.Empty request, {
@@ -345,6 +345,22 @@ class ShardClient extends $grpc.Client {
     return $createUnaryCall(_$deleteSecret, request, options: options);
   }
 
+  /// Both work on many entries in one commit. Entries gone meanwhile are
+  /// left out; a move also skips those already in the group.
+  $grpc.ResponseFuture<$0.SecretsChangedReply> moveSecrets(
+    $0.MoveSecretsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$moveSecrets, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.SecretsChangedReply> deleteSecrets(
+    $0.DeleteSecretsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$deleteSecrets, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.SecretGroup> putSecretGroup(
     $0.SecretGroup request, {
     $grpc.CallOptions? options,
@@ -366,6 +382,16 @@ class ShardClient extends $grpc.Client {
     $grpc.CallOptions? options,
   }) {
     return $createUnaryCall(_$deriveKey, request, options: options);
+  }
+
+  /// Puts an SSH key into ~/.ssh, a GPG key into gpg and gpg-agent or a VPN
+  /// into NetworkManager or /etc/amnezia of this computer (not on phones). A file with other content is never
+  /// replaced: ALREADY_EXISTS.
+  $grpc.ResponseFuture<$0.InstallKeyReply> installKey(
+    $0.InstallKeyRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$installKey, request, options: options);
   }
 
   /// Current codes of every TOTP entry (the secrets stay in the core).
@@ -638,6 +664,16 @@ class ShardClient extends $grpc.Client {
       '/selfhold.shard.v1.Shard/DeleteSecret',
       ($0.IdRequest value) => value.writeToBuffer(),
       $0.Empty.fromBuffer);
+  static final _$moveSecrets =
+      $grpc.ClientMethod<$0.MoveSecretsRequest, $0.SecretsChangedReply>(
+          '/selfhold.shard.v1.Shard/MoveSecrets',
+          ($0.MoveSecretsRequest value) => value.writeToBuffer(),
+          $0.SecretsChangedReply.fromBuffer);
+  static final _$deleteSecrets =
+      $grpc.ClientMethod<$0.DeleteSecretsRequest, $0.SecretsChangedReply>(
+          '/selfhold.shard.v1.Shard/DeleteSecrets',
+          ($0.DeleteSecretsRequest value) => value.writeToBuffer(),
+          $0.SecretsChangedReply.fromBuffer);
   static final _$putSecretGroup =
       $grpc.ClientMethod<$0.SecretGroup, $0.SecretGroup>(
           '/selfhold.shard.v1.Shard/PutSecretGroup',
@@ -652,6 +688,11 @@ class ShardClient extends $grpc.Client {
           '/selfhold.shard.v1.Shard/DeriveKey',
           ($0.DeriveKeyRequest value) => value.writeToBuffer(),
           $0.DerivedKey.fromBuffer);
+  static final _$installKey =
+      $grpc.ClientMethod<$0.InstallKeyRequest, $0.InstallKeyReply>(
+          '/selfhold.shard.v1.Shard/InstallKey',
+          ($0.InstallKeyRequest value) => value.writeToBuffer(),
+          $0.InstallKeyReply.fromBuffer);
   static final _$totpCodes = $grpc.ClientMethod<$0.Empty, $0.TotpCodesReply>(
       '/selfhold.shard.v1.Shard/TotpCodes',
       ($0.Empty value) => value.writeToBuffer(),
@@ -997,6 +1038,24 @@ abstract class ShardServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.IdRequest.fromBuffer(value),
         ($0.Empty value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.MoveSecretsRequest, $0.SecretsChangedReply>(
+            'MoveSecrets',
+            moveSecrets_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.MoveSecretsRequest.fromBuffer(value),
+            ($0.SecretsChangedReply value) => value.writeToBuffer()));
+    $addMethod(
+        $grpc.ServiceMethod<$0.DeleteSecretsRequest, $0.SecretsChangedReply>(
+            'DeleteSecrets',
+            deleteSecrets_Pre,
+            false,
+            false,
+            ($core.List<$core.int> value) =>
+                $0.DeleteSecretsRequest.fromBuffer(value),
+            ($0.SecretsChangedReply value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.SecretGroup, $0.SecretGroup>(
         'PutSecretGroup',
         putSecretGroup_Pre,
@@ -1018,6 +1077,13 @@ abstract class ShardServiceBase extends $grpc.Service {
         false,
         ($core.List<$core.int> value) => $0.DeriveKeyRequest.fromBuffer(value),
         ($0.DerivedKey value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.InstallKeyRequest, $0.InstallKeyReply>(
+        'InstallKey',
+        installKey_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.InstallKeyRequest.fromBuffer(value),
+        ($0.InstallKeyReply value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.Empty, $0.TotpCodesReply>(
         'TotpCodes',
         totpCodes_Pre,
@@ -1412,6 +1478,23 @@ abstract class ShardServiceBase extends $grpc.Service {
   $async.Future<$0.Empty> deleteSecret(
       $grpc.ServiceCall call, $0.IdRequest request);
 
+  $async.Future<$0.SecretsChangedReply> moveSecrets_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.MoveSecretsRequest> $request) async {
+    return moveSecrets($call, await $request);
+  }
+
+  $async.Future<$0.SecretsChangedReply> moveSecrets(
+      $grpc.ServiceCall call, $0.MoveSecretsRequest request);
+
+  $async.Future<$0.SecretsChangedReply> deleteSecrets_Pre(
+      $grpc.ServiceCall $call,
+      $async.Future<$0.DeleteSecretsRequest> $request) async {
+    return deleteSecrets($call, await $request);
+  }
+
+  $async.Future<$0.SecretsChangedReply> deleteSecrets(
+      $grpc.ServiceCall call, $0.DeleteSecretsRequest request);
+
   $async.Future<$0.SecretGroup> putSecretGroup_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.SecretGroup> $request) async {
     return putSecretGroup($call, await $request);
@@ -1435,6 +1518,14 @@ abstract class ShardServiceBase extends $grpc.Service {
 
   $async.Future<$0.DerivedKey> deriveKey(
       $grpc.ServiceCall call, $0.DeriveKeyRequest request);
+
+  $async.Future<$0.InstallKeyReply> installKey_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.InstallKeyRequest> $request) async {
+    return installKey($call, await $request);
+  }
+
+  $async.Future<$0.InstallKeyReply> installKey(
+      $grpc.ServiceCall call, $0.InstallKeyRequest request);
 
   $async.Future<$0.TotpCodesReply> totpCodes_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {

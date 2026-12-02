@@ -269,6 +269,52 @@ func (Server_Auth) EnumDescriptor() ([]byte, []int) {
 	return file_connector_proto_rawDescGZIP(), []int{35, 0}
 }
 
+type Server_Protocol int32
+
+const (
+	Server_SSH Server_Protocol = 0 // also every server written before the field existed
+	Server_RDP Server_Protocol = 1 // auth is PASSWORD (or unspecified: ask); no ssh_key_id
+)
+
+// Enum value maps for Server_Protocol.
+var (
+	Server_Protocol_name = map[int32]string{
+		0: "SSH",
+		1: "RDP",
+	}
+	Server_Protocol_value = map[string]int32{
+		"SSH": 0,
+		"RDP": 1,
+	}
+)
+
+func (x Server_Protocol) Enum() *Server_Protocol {
+	p := new(Server_Protocol)
+	*p = x
+	return p
+}
+
+func (x Server_Protocol) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Server_Protocol) Descriptor() protoreflect.EnumDescriptor {
+	return file_connector_proto_enumTypes[4].Descriptor()
+}
+
+func (Server_Protocol) Type() protoreflect.EnumType {
+	return &file_connector_proto_enumTypes[4]
+}
+
+func (x Server_Protocol) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Server_Protocol.Descriptor instead.
+func (Server_Protocol) EnumDescriptor() ([]byte, []int) {
+	return file_connector_proto_rawDescGZIP(), []int{35, 1}
+}
+
 type HelloRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AppId         string                 `protobuf:"bytes,1,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"` // optional: fills HelloReply.paired for this app
@@ -1357,8 +1403,13 @@ type Login struct {
 	TimesUsed          int64 `protobuf:"varint,18,opt,name=times_used,json=timesUsed,proto3" json:"times_used,omitempty"`      // this device only (TouchLogin)
 	// Fields of the app Shard keeps but does not read; at most 16 KiB
 	// in all (keys + values). Empty without data.
-	Extra         map[string][]byte `protobuf:"bytes,19,rep,name=extra,proto3" json:"extra,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	DeviceName    string            `protobuf:"bytes,20,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"` // device of the last change
+	Extra      map[string][]byte `protobuf:"bytes,19,rep,name=extra,proto3" json:"extra,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	DeviceName string            `protobuf:"bytes,20,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"` // device of the last change
+	// Labels of apps on the login: key "<app id>.<name>", value an id the
+	// app names in its record "shard.labels". Shard lists them (also
+	// without data), shows them with those names and lets the user change
+	// them. PutLogin replaces the whole map: keep other apps' keys.
+	Labels        map[string]string `protobuf:"bytes,21,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1531,6 +1582,13 @@ func (x *Login) GetDeviceName() string {
 		return x.DeviceName
 	}
 	return ""
+}
+
+func (x *Login) GetLabels() map[string]string {
+	if x != nil {
+		return x.Labels
+	}
+	return nil
 }
 
 type ListLoginsRequest struct {
@@ -2376,8 +2434,9 @@ func (x *ListSshKeysReply) GetKeys() []*SshKey {
 	return nil
 }
 
-// A server: a machine the user reaches over SSH. One list for every app
-// with the scope; an app keeps its own data about a server (databases,
+// A server: a machine the user reaches over SSH or RDP. One list for every
+// app with the scope; an app that speaks only SSH skips the other
+// protocols (and keeps them as they are). An app keeps its own data about a server (databases,
 // folders, ...) in its own records, keyed by the server id, or in extra.
 type Server struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
@@ -2386,13 +2445,15 @@ type Server struct {
 	Name     string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Group    string                 `protobuf:"bytes,4,opt,name=group,proto3" json:"group,omitempty"` // folder in the server tree, "" = none; "a/b" nests
 	Host     string                 `protobuf:"bytes,5,opt,name=host,proto3" json:"host,omitempty"`   // DNS name or IP
-	Port     uint32                 `protobuf:"varint,6,opt,name=port,proto3" json:"port,omitempty"`  // 0 = 22
-	User     string                 `protobuf:"bytes,7,opt,name=user,proto3" json:"user,omitempty"`
+	Port     uint32                 `protobuf:"varint,6,opt,name=port,proto3" json:"port,omitempty"`  // 0 = the protocol's default (SSH 22, RDP 3389)
+	User     string                 `protobuf:"bytes,7,opt,name=user,proto3" json:"user,omitempty"`   // RDP: "user", "DOMAIN\user" or "user@domain"
 	Auth     Server_Auth            `protobuf:"varint,8,opt,name=auth,proto3,enum=selfhold.shard.connector.v1.Server_Auth" json:"auth,omitempty"`
 	Password string                 `protobuf:"bytes,9,opt,name=password,proto3" json:"password,omitempty"`                    // PASSWORD; empty in ListServers without data
 	SshKeyId string                 `protobuf:"bytes,10,opt,name=ssh_key_id,json=sshKeyId,proto3" json:"ssh_key_id,omitempty"` // SSH_KEY: SshKey.id
 	// Trusted host keys, authorized_keys format ("ssh-ed25519 AAAA..."). An
-	// app that trusts a new key on first connect writes it here.
+	// app that trusts a new key on first connect writes it here. RDP: the
+	// server's TLS certificates instead, "x509 SHA256:<base64 of the SHA-256
+	// of the DER certificate, no padding>".
 	HostKeys     []string `protobuf:"bytes,11,rep,name=host_keys,json=hostKeys,proto3" json:"host_keys,omitempty"`
 	JumpServerId string   `protobuf:"bytes,12,opt,name=jump_server_id,json=jumpServerId,proto3" json:"jump_server_id,omitempty"` // connect through this server ("" = direct)
 	Notes        string   `protobuf:"bytes,13,opt,name=notes,proto3" json:"notes,omitempty"`
@@ -2404,6 +2465,7 @@ type Server struct {
 	// "<app id>.<name>"; an app changes only its own keys and keeps the
 	// others as they are. At most 16 KiB in all. Empty without data.
 	Extra         map[string][]byte `protobuf:"bytes,18,rep,name=extra,proto3" json:"extra,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Protocol      Server_Protocol   `protobuf:"varint,19,opt,name=protocol,proto3,enum=selfhold.shard.connector.v1.Server_Protocol" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2562,6 +2624,13 @@ func (x *Server) GetExtra() map[string][]byte {
 		return x.Extra
 	}
 	return nil
+}
+
+func (x *Server) GetProtocol() Server_Protocol {
+	if x != nil {
+		return x.Protocol
+	}
+	return Server_SSH
 }
 
 type ListServersRequest struct {
@@ -3010,7 +3079,7 @@ const file_connector_proto_rawDesc = "" +
 	"\n" +
 	"\x06SERVER\x10\a\"\x0f\n" +
 	"\rUnpairRequest\"\r\n" +
-	"\vUnpairReply\"\xe8\x05\n" +
+	"\vUnpairReply\"\xeb\x06\n" +
 	"\x05Login\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12!\n" +
@@ -3038,11 +3107,15 @@ const file_connector_proto_rawDesc = "" +
 	"times_used\x18\x12 \x01(\x03R\ttimesUsed\x12C\n" +
 	"\x05extra\x18\x13 \x03(\v2-.selfhold.shard.connector.v1.Login.ExtraEntryR\x05extra\x12\x1f\n" +
 	"\vdevice_name\x18\x14 \x01(\tR\n" +
-	"deviceName\x1a8\n" +
+	"deviceName\x12F\n" +
+	"\x06labels\x18\x15 \x03(\v2..selfhold.shard.connector.v1.Login.LabelsEntryR\x06labels\x1a8\n" +
 	"\n" +
 	"ExtraEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x01\"i\n" +
+	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x01\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"i\n" +
 	"\x11ListLoginsRequest\x12!\n" +
 	"\fsignon_realm\x18\x01 \x01(\tR\vsignonRealm\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\bR\x04data\x12\x1d\n" +
@@ -3103,7 +3176,7 @@ const file_connector_proto_rawDesc = "" +
 	"\x11GetSshKeysRequest\x12\x10\n" +
 	"\x03ids\x18\x01 \x03(\tR\x03ids\"K\n" +
 	"\x10ListSshKeysReply\x127\n" +
-	"\x04keys\x18\x01 \x03(\v2#.selfhold.shard.connector.v1.SshKeyR\x04keys\"\xa4\x05\n" +
+	"\x04keys\x18\x01 \x03(\v2#.selfhold.shard.connector.v1.SshKeyR\x04keys\"\x8c\x06\n" +
 	"\x06Server\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\tR\brevision\x12\x12\n" +
@@ -3127,7 +3200,8 @@ const file_connector_proto_rawDesc = "" +
 	"modifiedMs\x12\x1f\n" +
 	"\vdevice_name\x18\x11 \x01(\tR\n" +
 	"deviceName\x12D\n" +
-	"\x05extra\x18\x12 \x03(\v2..selfhold.shard.connector.v1.Server.ExtraEntryR\x05extra\x1a8\n" +
+	"\x05extra\x18\x12 \x03(\v2..selfhold.shard.connector.v1.Server.ExtraEntryR\x05extra\x12H\n" +
+	"\bprotocol\x18\x13 \x01(\x0e2,.selfhold.shard.connector.v1.Server.ProtocolR\bprotocol\x1a8\n" +
 	"\n" +
 	"ExtraEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
@@ -3136,7 +3210,10 @@ const file_connector_proto_rawDesc = "" +
 	"\x10AUTH_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bPASSWORD\x10\x01\x12\v\n" +
 	"\aSSH_KEY\x10\x02\x12\t\n" +
-	"\x05AGENT\x10\x03\"G\n" +
+	"\x05AGENT\x10\x03\"\x1c\n" +
+	"\bProtocol\x12\a\n" +
+	"\x03SSH\x10\x00\x12\a\n" +
+	"\x03RDP\x10\x01\"G\n" +
 	"\x12ListServersRequest\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\bR\x04data\x12\x1d\n" +
 	"\n" +
@@ -3214,126 +3291,130 @@ func file_connector_proto_rawDescGZIP() []byte {
 	return file_connector_proto_rawDescData
 }
 
-var file_connector_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_connector_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_connector_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_connector_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_connector_proto_goTypes = []any{
 	(VaultState)(0),             // 0: selfhold.shard.connector.v1.VaultState
 	(PairingStatus)(0),          // 1: selfhold.shard.connector.v1.PairingStatus
 	(Change_Kind)(0),            // 2: selfhold.shard.connector.v1.Change.Kind
 	(Server_Auth)(0),            // 3: selfhold.shard.connector.v1.Server.Auth
-	(*HelloRequest)(nil),        // 4: selfhold.shard.connector.v1.HelloRequest
-	(*HelloReply)(nil),          // 5: selfhold.shard.connector.v1.HelloReply
-	(*PairingRequest)(nil),      // 6: selfhold.shard.connector.v1.PairingRequest
-	(*PairingTicket)(nil),       // 7: selfhold.shard.connector.v1.PairingTicket
-	(*AwaitPairingRequest)(nil), // 8: selfhold.shard.connector.v1.AwaitPairingRequest
-	(*PairingResult)(nil),       // 9: selfhold.shard.connector.v1.PairingResult
-	(*Version)(nil),             // 10: selfhold.shard.connector.v1.Version
-	(*Item)(nil),                // 11: selfhold.shard.connector.v1.Item
-	(*GetRequest)(nil),          // 12: selfhold.shard.connector.v1.GetRequest
-	(*ListRequest)(nil),         // 13: selfhold.shard.connector.v1.ListRequest
-	(*ListReply)(nil),           // 14: selfhold.shard.connector.v1.ListReply
-	(*PutRequest)(nil),          // 15: selfhold.shard.connector.v1.PutRequest
-	(*DeleteRequest)(nil),       // 16: selfhold.shard.connector.v1.DeleteRequest
-	(*AppKeyRequest)(nil),       // 17: selfhold.shard.connector.v1.AppKeyRequest
-	(*AppKeyReply)(nil),         // 18: selfhold.shard.connector.v1.AppKeyReply
-	(*WatchRequest)(nil),        // 19: selfhold.shard.connector.v1.WatchRequest
-	(*Change)(nil),              // 20: selfhold.shard.connector.v1.Change
-	(*UnpairRequest)(nil),       // 21: selfhold.shard.connector.v1.UnpairRequest
-	(*UnpairReply)(nil),         // 22: selfhold.shard.connector.v1.UnpairReply
-	(*Login)(nil),               // 23: selfhold.shard.connector.v1.Login
-	(*ListLoginsRequest)(nil),   // 24: selfhold.shard.connector.v1.ListLoginsRequest
-	(*ListLoginsReply)(nil),     // 25: selfhold.shard.connector.v1.ListLoginsReply
-	(*GetLoginsRequest)(nil),    // 26: selfhold.shard.connector.v1.GetLoginsRequest
-	(*PutLoginRequest)(nil),     // 27: selfhold.shard.connector.v1.PutLoginRequest
-	(*DeleteLoginRequest)(nil),  // 28: selfhold.shard.connector.v1.DeleteLoginRequest
-	(*DeleteLoginReply)(nil),    // 29: selfhold.shard.connector.v1.DeleteLoginReply
-	(*TouchLoginRequest)(nil),   // 30: selfhold.shard.connector.v1.TouchLoginRequest
-	(*TouchLoginReply)(nil),     // 31: selfhold.shard.connector.v1.TouchLoginReply
-	(*LoginChange)(nil),         // 32: selfhold.shard.connector.v1.LoginChange
-	(*ListChangesRequest)(nil),  // 33: selfhold.shard.connector.v1.ListChangesRequest
-	(*ListChangesReply)(nil),    // 34: selfhold.shard.connector.v1.ListChangesReply
-	(*SshKey)(nil),              // 35: selfhold.shard.connector.v1.SshKey
-	(*ListSshKeysRequest)(nil),  // 36: selfhold.shard.connector.v1.ListSshKeysRequest
-	(*GetSshKeysRequest)(nil),   // 37: selfhold.shard.connector.v1.GetSshKeysRequest
-	(*ListSshKeysReply)(nil),    // 38: selfhold.shard.connector.v1.ListSshKeysReply
-	(*Server)(nil),              // 39: selfhold.shard.connector.v1.Server
-	(*ListServersRequest)(nil),  // 40: selfhold.shard.connector.v1.ListServersRequest
-	(*ListServersReply)(nil),    // 41: selfhold.shard.connector.v1.ListServersReply
-	(*GetServersRequest)(nil),   // 42: selfhold.shard.connector.v1.GetServersRequest
-	(*PutServerRequest)(nil),    // 43: selfhold.shard.connector.v1.PutServerRequest
-	(*DeleteServerRequest)(nil), // 44: selfhold.shard.connector.v1.DeleteServerRequest
-	(*DeleteServerReply)(nil),   // 45: selfhold.shard.connector.v1.DeleteServerReply
-	(*CallReply)(nil),           // 46: selfhold.shard.connector.v1.CallReply
-	nil,                         // 47: selfhold.shard.connector.v1.Login.ExtraEntry
-	nil,                         // 48: selfhold.shard.connector.v1.Server.ExtraEntry
+	(Server_Protocol)(0),        // 4: selfhold.shard.connector.v1.Server.Protocol
+	(*HelloRequest)(nil),        // 5: selfhold.shard.connector.v1.HelloRequest
+	(*HelloReply)(nil),          // 6: selfhold.shard.connector.v1.HelloReply
+	(*PairingRequest)(nil),      // 7: selfhold.shard.connector.v1.PairingRequest
+	(*PairingTicket)(nil),       // 8: selfhold.shard.connector.v1.PairingTicket
+	(*AwaitPairingRequest)(nil), // 9: selfhold.shard.connector.v1.AwaitPairingRequest
+	(*PairingResult)(nil),       // 10: selfhold.shard.connector.v1.PairingResult
+	(*Version)(nil),             // 11: selfhold.shard.connector.v1.Version
+	(*Item)(nil),                // 12: selfhold.shard.connector.v1.Item
+	(*GetRequest)(nil),          // 13: selfhold.shard.connector.v1.GetRequest
+	(*ListRequest)(nil),         // 14: selfhold.shard.connector.v1.ListRequest
+	(*ListReply)(nil),           // 15: selfhold.shard.connector.v1.ListReply
+	(*PutRequest)(nil),          // 16: selfhold.shard.connector.v1.PutRequest
+	(*DeleteRequest)(nil),       // 17: selfhold.shard.connector.v1.DeleteRequest
+	(*AppKeyRequest)(nil),       // 18: selfhold.shard.connector.v1.AppKeyRequest
+	(*AppKeyReply)(nil),         // 19: selfhold.shard.connector.v1.AppKeyReply
+	(*WatchRequest)(nil),        // 20: selfhold.shard.connector.v1.WatchRequest
+	(*Change)(nil),              // 21: selfhold.shard.connector.v1.Change
+	(*UnpairRequest)(nil),       // 22: selfhold.shard.connector.v1.UnpairRequest
+	(*UnpairReply)(nil),         // 23: selfhold.shard.connector.v1.UnpairReply
+	(*Login)(nil),               // 24: selfhold.shard.connector.v1.Login
+	(*ListLoginsRequest)(nil),   // 25: selfhold.shard.connector.v1.ListLoginsRequest
+	(*ListLoginsReply)(nil),     // 26: selfhold.shard.connector.v1.ListLoginsReply
+	(*GetLoginsRequest)(nil),    // 27: selfhold.shard.connector.v1.GetLoginsRequest
+	(*PutLoginRequest)(nil),     // 28: selfhold.shard.connector.v1.PutLoginRequest
+	(*DeleteLoginRequest)(nil),  // 29: selfhold.shard.connector.v1.DeleteLoginRequest
+	(*DeleteLoginReply)(nil),    // 30: selfhold.shard.connector.v1.DeleteLoginReply
+	(*TouchLoginRequest)(nil),   // 31: selfhold.shard.connector.v1.TouchLoginRequest
+	(*TouchLoginReply)(nil),     // 32: selfhold.shard.connector.v1.TouchLoginReply
+	(*LoginChange)(nil),         // 33: selfhold.shard.connector.v1.LoginChange
+	(*ListChangesRequest)(nil),  // 34: selfhold.shard.connector.v1.ListChangesRequest
+	(*ListChangesReply)(nil),    // 35: selfhold.shard.connector.v1.ListChangesReply
+	(*SshKey)(nil),              // 36: selfhold.shard.connector.v1.SshKey
+	(*ListSshKeysRequest)(nil),  // 37: selfhold.shard.connector.v1.ListSshKeysRequest
+	(*GetSshKeysRequest)(nil),   // 38: selfhold.shard.connector.v1.GetSshKeysRequest
+	(*ListSshKeysReply)(nil),    // 39: selfhold.shard.connector.v1.ListSshKeysReply
+	(*Server)(nil),              // 40: selfhold.shard.connector.v1.Server
+	(*ListServersRequest)(nil),  // 41: selfhold.shard.connector.v1.ListServersRequest
+	(*ListServersReply)(nil),    // 42: selfhold.shard.connector.v1.ListServersReply
+	(*GetServersRequest)(nil),   // 43: selfhold.shard.connector.v1.GetServersRequest
+	(*PutServerRequest)(nil),    // 44: selfhold.shard.connector.v1.PutServerRequest
+	(*DeleteServerRequest)(nil), // 45: selfhold.shard.connector.v1.DeleteServerRequest
+	(*DeleteServerReply)(nil),   // 46: selfhold.shard.connector.v1.DeleteServerReply
+	(*CallReply)(nil),           // 47: selfhold.shard.connector.v1.CallReply
+	nil,                         // 48: selfhold.shard.connector.v1.Login.ExtraEntry
+	nil,                         // 49: selfhold.shard.connector.v1.Login.LabelsEntry
+	nil,                         // 50: selfhold.shard.connector.v1.Server.ExtraEntry
 }
 var file_connector_proto_depIdxs = []int32{
 	0,  // 0: selfhold.shard.connector.v1.HelloReply.state:type_name -> selfhold.shard.connector.v1.VaultState
 	1,  // 1: selfhold.shard.connector.v1.PairingResult.status:type_name -> selfhold.shard.connector.v1.PairingStatus
-	10, // 2: selfhold.shard.connector.v1.Item.versions:type_name -> selfhold.shard.connector.v1.Version
-	11, // 3: selfhold.shard.connector.v1.ListReply.items:type_name -> selfhold.shard.connector.v1.Item
+	11, // 2: selfhold.shard.connector.v1.Item.versions:type_name -> selfhold.shard.connector.v1.Version
+	12, // 3: selfhold.shard.connector.v1.ListReply.items:type_name -> selfhold.shard.connector.v1.Item
 	2,  // 4: selfhold.shard.connector.v1.Change.kind:type_name -> selfhold.shard.connector.v1.Change.Kind
 	0,  // 5: selfhold.shard.connector.v1.Change.state:type_name -> selfhold.shard.connector.v1.VaultState
-	47, // 6: selfhold.shard.connector.v1.Login.extra:type_name -> selfhold.shard.connector.v1.Login.ExtraEntry
-	23, // 7: selfhold.shard.connector.v1.ListLoginsReply.logins:type_name -> selfhold.shard.connector.v1.Login
-	23, // 8: selfhold.shard.connector.v1.PutLoginRequest.login:type_name -> selfhold.shard.connector.v1.Login
-	32, // 9: selfhold.shard.connector.v1.ListChangesReply.changes:type_name -> selfhold.shard.connector.v1.LoginChange
-	35, // 10: selfhold.shard.connector.v1.ListSshKeysReply.keys:type_name -> selfhold.shard.connector.v1.SshKey
-	3,  // 11: selfhold.shard.connector.v1.Server.auth:type_name -> selfhold.shard.connector.v1.Server.Auth
-	48, // 12: selfhold.shard.connector.v1.Server.extra:type_name -> selfhold.shard.connector.v1.Server.ExtraEntry
-	39, // 13: selfhold.shard.connector.v1.ListServersReply.servers:type_name -> selfhold.shard.connector.v1.Server
-	39, // 14: selfhold.shard.connector.v1.PutServerRequest.server:type_name -> selfhold.shard.connector.v1.Server
-	4,  // 15: selfhold.shard.connector.v1.Connector.Hello:input_type -> selfhold.shard.connector.v1.HelloRequest
-	6,  // 16: selfhold.shard.connector.v1.Connector.RequestPairing:input_type -> selfhold.shard.connector.v1.PairingRequest
-	8,  // 17: selfhold.shard.connector.v1.Connector.AwaitPairing:input_type -> selfhold.shard.connector.v1.AwaitPairingRequest
-	12, // 18: selfhold.shard.connector.v1.Connector.Get:input_type -> selfhold.shard.connector.v1.GetRequest
-	13, // 19: selfhold.shard.connector.v1.Connector.List:input_type -> selfhold.shard.connector.v1.ListRequest
-	15, // 20: selfhold.shard.connector.v1.Connector.Put:input_type -> selfhold.shard.connector.v1.PutRequest
-	16, // 21: selfhold.shard.connector.v1.Connector.Delete:input_type -> selfhold.shard.connector.v1.DeleteRequest
-	17, // 22: selfhold.shard.connector.v1.Connector.AppKey:input_type -> selfhold.shard.connector.v1.AppKeyRequest
-	19, // 23: selfhold.shard.connector.v1.Connector.Watch:input_type -> selfhold.shard.connector.v1.WatchRequest
-	21, // 24: selfhold.shard.connector.v1.Connector.Unpair:input_type -> selfhold.shard.connector.v1.UnpairRequest
-	24, // 25: selfhold.shard.connector.v1.Connector.ListLogins:input_type -> selfhold.shard.connector.v1.ListLoginsRequest
-	26, // 26: selfhold.shard.connector.v1.Connector.GetLogins:input_type -> selfhold.shard.connector.v1.GetLoginsRequest
-	27, // 27: selfhold.shard.connector.v1.Connector.PutLogin:input_type -> selfhold.shard.connector.v1.PutLoginRequest
-	28, // 28: selfhold.shard.connector.v1.Connector.DeleteLogin:input_type -> selfhold.shard.connector.v1.DeleteLoginRequest
-	30, // 29: selfhold.shard.connector.v1.Connector.TouchLogin:input_type -> selfhold.shard.connector.v1.TouchLoginRequest
-	33, // 30: selfhold.shard.connector.v1.Connector.ListChanges:input_type -> selfhold.shard.connector.v1.ListChangesRequest
-	36, // 31: selfhold.shard.connector.v1.Connector.ListSshKeys:input_type -> selfhold.shard.connector.v1.ListSshKeysRequest
-	37, // 32: selfhold.shard.connector.v1.Connector.GetSshKeys:input_type -> selfhold.shard.connector.v1.GetSshKeysRequest
-	40, // 33: selfhold.shard.connector.v1.Connector.ListServers:input_type -> selfhold.shard.connector.v1.ListServersRequest
-	42, // 34: selfhold.shard.connector.v1.Connector.GetServers:input_type -> selfhold.shard.connector.v1.GetServersRequest
-	43, // 35: selfhold.shard.connector.v1.Connector.PutServer:input_type -> selfhold.shard.connector.v1.PutServerRequest
-	44, // 36: selfhold.shard.connector.v1.Connector.DeleteServer:input_type -> selfhold.shard.connector.v1.DeleteServerRequest
-	33, // 37: selfhold.shard.connector.v1.Connector.ListServerChanges:input_type -> selfhold.shard.connector.v1.ListChangesRequest
-	5,  // 38: selfhold.shard.connector.v1.Connector.Hello:output_type -> selfhold.shard.connector.v1.HelloReply
-	7,  // 39: selfhold.shard.connector.v1.Connector.RequestPairing:output_type -> selfhold.shard.connector.v1.PairingTicket
-	9,  // 40: selfhold.shard.connector.v1.Connector.AwaitPairing:output_type -> selfhold.shard.connector.v1.PairingResult
-	11, // 41: selfhold.shard.connector.v1.Connector.Get:output_type -> selfhold.shard.connector.v1.Item
-	14, // 42: selfhold.shard.connector.v1.Connector.List:output_type -> selfhold.shard.connector.v1.ListReply
-	11, // 43: selfhold.shard.connector.v1.Connector.Put:output_type -> selfhold.shard.connector.v1.Item
-	11, // 44: selfhold.shard.connector.v1.Connector.Delete:output_type -> selfhold.shard.connector.v1.Item
-	18, // 45: selfhold.shard.connector.v1.Connector.AppKey:output_type -> selfhold.shard.connector.v1.AppKeyReply
-	20, // 46: selfhold.shard.connector.v1.Connector.Watch:output_type -> selfhold.shard.connector.v1.Change
-	22, // 47: selfhold.shard.connector.v1.Connector.Unpair:output_type -> selfhold.shard.connector.v1.UnpairReply
-	25, // 48: selfhold.shard.connector.v1.Connector.ListLogins:output_type -> selfhold.shard.connector.v1.ListLoginsReply
-	25, // 49: selfhold.shard.connector.v1.Connector.GetLogins:output_type -> selfhold.shard.connector.v1.ListLoginsReply
-	23, // 50: selfhold.shard.connector.v1.Connector.PutLogin:output_type -> selfhold.shard.connector.v1.Login
-	29, // 51: selfhold.shard.connector.v1.Connector.DeleteLogin:output_type -> selfhold.shard.connector.v1.DeleteLoginReply
-	31, // 52: selfhold.shard.connector.v1.Connector.TouchLogin:output_type -> selfhold.shard.connector.v1.TouchLoginReply
-	34, // 53: selfhold.shard.connector.v1.Connector.ListChanges:output_type -> selfhold.shard.connector.v1.ListChangesReply
-	38, // 54: selfhold.shard.connector.v1.Connector.ListSshKeys:output_type -> selfhold.shard.connector.v1.ListSshKeysReply
-	38, // 55: selfhold.shard.connector.v1.Connector.GetSshKeys:output_type -> selfhold.shard.connector.v1.ListSshKeysReply
-	41, // 56: selfhold.shard.connector.v1.Connector.ListServers:output_type -> selfhold.shard.connector.v1.ListServersReply
-	41, // 57: selfhold.shard.connector.v1.Connector.GetServers:output_type -> selfhold.shard.connector.v1.ListServersReply
-	39, // 58: selfhold.shard.connector.v1.Connector.PutServer:output_type -> selfhold.shard.connector.v1.Server
-	45, // 59: selfhold.shard.connector.v1.Connector.DeleteServer:output_type -> selfhold.shard.connector.v1.DeleteServerReply
-	34, // 60: selfhold.shard.connector.v1.Connector.ListServerChanges:output_type -> selfhold.shard.connector.v1.ListChangesReply
-	38, // [38:61] is the sub-list for method output_type
-	15, // [15:38] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	48, // 6: selfhold.shard.connector.v1.Login.extra:type_name -> selfhold.shard.connector.v1.Login.ExtraEntry
+	49, // 7: selfhold.shard.connector.v1.Login.labels:type_name -> selfhold.shard.connector.v1.Login.LabelsEntry
+	24, // 8: selfhold.shard.connector.v1.ListLoginsReply.logins:type_name -> selfhold.shard.connector.v1.Login
+	24, // 9: selfhold.shard.connector.v1.PutLoginRequest.login:type_name -> selfhold.shard.connector.v1.Login
+	33, // 10: selfhold.shard.connector.v1.ListChangesReply.changes:type_name -> selfhold.shard.connector.v1.LoginChange
+	36, // 11: selfhold.shard.connector.v1.ListSshKeysReply.keys:type_name -> selfhold.shard.connector.v1.SshKey
+	3,  // 12: selfhold.shard.connector.v1.Server.auth:type_name -> selfhold.shard.connector.v1.Server.Auth
+	50, // 13: selfhold.shard.connector.v1.Server.extra:type_name -> selfhold.shard.connector.v1.Server.ExtraEntry
+	4,  // 14: selfhold.shard.connector.v1.Server.protocol:type_name -> selfhold.shard.connector.v1.Server.Protocol
+	40, // 15: selfhold.shard.connector.v1.ListServersReply.servers:type_name -> selfhold.shard.connector.v1.Server
+	40, // 16: selfhold.shard.connector.v1.PutServerRequest.server:type_name -> selfhold.shard.connector.v1.Server
+	5,  // 17: selfhold.shard.connector.v1.Connector.Hello:input_type -> selfhold.shard.connector.v1.HelloRequest
+	7,  // 18: selfhold.shard.connector.v1.Connector.RequestPairing:input_type -> selfhold.shard.connector.v1.PairingRequest
+	9,  // 19: selfhold.shard.connector.v1.Connector.AwaitPairing:input_type -> selfhold.shard.connector.v1.AwaitPairingRequest
+	13, // 20: selfhold.shard.connector.v1.Connector.Get:input_type -> selfhold.shard.connector.v1.GetRequest
+	14, // 21: selfhold.shard.connector.v1.Connector.List:input_type -> selfhold.shard.connector.v1.ListRequest
+	16, // 22: selfhold.shard.connector.v1.Connector.Put:input_type -> selfhold.shard.connector.v1.PutRequest
+	17, // 23: selfhold.shard.connector.v1.Connector.Delete:input_type -> selfhold.shard.connector.v1.DeleteRequest
+	18, // 24: selfhold.shard.connector.v1.Connector.AppKey:input_type -> selfhold.shard.connector.v1.AppKeyRequest
+	20, // 25: selfhold.shard.connector.v1.Connector.Watch:input_type -> selfhold.shard.connector.v1.WatchRequest
+	22, // 26: selfhold.shard.connector.v1.Connector.Unpair:input_type -> selfhold.shard.connector.v1.UnpairRequest
+	25, // 27: selfhold.shard.connector.v1.Connector.ListLogins:input_type -> selfhold.shard.connector.v1.ListLoginsRequest
+	27, // 28: selfhold.shard.connector.v1.Connector.GetLogins:input_type -> selfhold.shard.connector.v1.GetLoginsRequest
+	28, // 29: selfhold.shard.connector.v1.Connector.PutLogin:input_type -> selfhold.shard.connector.v1.PutLoginRequest
+	29, // 30: selfhold.shard.connector.v1.Connector.DeleteLogin:input_type -> selfhold.shard.connector.v1.DeleteLoginRequest
+	31, // 31: selfhold.shard.connector.v1.Connector.TouchLogin:input_type -> selfhold.shard.connector.v1.TouchLoginRequest
+	34, // 32: selfhold.shard.connector.v1.Connector.ListChanges:input_type -> selfhold.shard.connector.v1.ListChangesRequest
+	37, // 33: selfhold.shard.connector.v1.Connector.ListSshKeys:input_type -> selfhold.shard.connector.v1.ListSshKeysRequest
+	38, // 34: selfhold.shard.connector.v1.Connector.GetSshKeys:input_type -> selfhold.shard.connector.v1.GetSshKeysRequest
+	41, // 35: selfhold.shard.connector.v1.Connector.ListServers:input_type -> selfhold.shard.connector.v1.ListServersRequest
+	43, // 36: selfhold.shard.connector.v1.Connector.GetServers:input_type -> selfhold.shard.connector.v1.GetServersRequest
+	44, // 37: selfhold.shard.connector.v1.Connector.PutServer:input_type -> selfhold.shard.connector.v1.PutServerRequest
+	45, // 38: selfhold.shard.connector.v1.Connector.DeleteServer:input_type -> selfhold.shard.connector.v1.DeleteServerRequest
+	34, // 39: selfhold.shard.connector.v1.Connector.ListServerChanges:input_type -> selfhold.shard.connector.v1.ListChangesRequest
+	6,  // 40: selfhold.shard.connector.v1.Connector.Hello:output_type -> selfhold.shard.connector.v1.HelloReply
+	8,  // 41: selfhold.shard.connector.v1.Connector.RequestPairing:output_type -> selfhold.shard.connector.v1.PairingTicket
+	10, // 42: selfhold.shard.connector.v1.Connector.AwaitPairing:output_type -> selfhold.shard.connector.v1.PairingResult
+	12, // 43: selfhold.shard.connector.v1.Connector.Get:output_type -> selfhold.shard.connector.v1.Item
+	15, // 44: selfhold.shard.connector.v1.Connector.List:output_type -> selfhold.shard.connector.v1.ListReply
+	12, // 45: selfhold.shard.connector.v1.Connector.Put:output_type -> selfhold.shard.connector.v1.Item
+	12, // 46: selfhold.shard.connector.v1.Connector.Delete:output_type -> selfhold.shard.connector.v1.Item
+	19, // 47: selfhold.shard.connector.v1.Connector.AppKey:output_type -> selfhold.shard.connector.v1.AppKeyReply
+	21, // 48: selfhold.shard.connector.v1.Connector.Watch:output_type -> selfhold.shard.connector.v1.Change
+	23, // 49: selfhold.shard.connector.v1.Connector.Unpair:output_type -> selfhold.shard.connector.v1.UnpairReply
+	26, // 50: selfhold.shard.connector.v1.Connector.ListLogins:output_type -> selfhold.shard.connector.v1.ListLoginsReply
+	26, // 51: selfhold.shard.connector.v1.Connector.GetLogins:output_type -> selfhold.shard.connector.v1.ListLoginsReply
+	24, // 52: selfhold.shard.connector.v1.Connector.PutLogin:output_type -> selfhold.shard.connector.v1.Login
+	30, // 53: selfhold.shard.connector.v1.Connector.DeleteLogin:output_type -> selfhold.shard.connector.v1.DeleteLoginReply
+	32, // 54: selfhold.shard.connector.v1.Connector.TouchLogin:output_type -> selfhold.shard.connector.v1.TouchLoginReply
+	35, // 55: selfhold.shard.connector.v1.Connector.ListChanges:output_type -> selfhold.shard.connector.v1.ListChangesReply
+	39, // 56: selfhold.shard.connector.v1.Connector.ListSshKeys:output_type -> selfhold.shard.connector.v1.ListSshKeysReply
+	39, // 57: selfhold.shard.connector.v1.Connector.GetSshKeys:output_type -> selfhold.shard.connector.v1.ListSshKeysReply
+	42, // 58: selfhold.shard.connector.v1.Connector.ListServers:output_type -> selfhold.shard.connector.v1.ListServersReply
+	42, // 59: selfhold.shard.connector.v1.Connector.GetServers:output_type -> selfhold.shard.connector.v1.ListServersReply
+	40, // 60: selfhold.shard.connector.v1.Connector.PutServer:output_type -> selfhold.shard.connector.v1.Server
+	46, // 61: selfhold.shard.connector.v1.Connector.DeleteServer:output_type -> selfhold.shard.connector.v1.DeleteServerReply
+	35, // 62: selfhold.shard.connector.v1.Connector.ListServerChanges:output_type -> selfhold.shard.connector.v1.ListChangesReply
+	40, // [40:63] is the sub-list for method output_type
+	17, // [17:40] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_connector_proto_init() }
@@ -3346,8 +3427,8 @@ func file_connector_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_connector_proto_rawDesc), len(file_connector_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   45,
+			NumEnums:      5,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

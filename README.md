@@ -38,8 +38,8 @@ below).
 - **Mounted folder** on Linux (FUSE); system file picker on Android.
 - **Write locks** across devices, so a file open on one device is read-only on others.
   Concurrent offline edits become conflict copies, never lost edits.
-- **Password safe** with passwords, SSH keys, web3 keys (Ethereum/EVM, Solana),
-  servers and 2FA (TOTP) codes with recovery codes, synced the same way as files.
+- **Password safe** with passwords, SSH keys, GPG keys, web3 keys (Ethereum/EVM, Solana),
+  servers (SSH and RDP), VPN configurations (OpenVPN, AmneziaWG, AmneziaVPN keys) and 2FA (TOTP) codes with recovery codes, synced the same way as files.
   Imports from KeePass, Bitwarden, browsers and other password managers.
 - **Connected apps.** Other apps (such as Parley) can keep their settings in the
   vault: the same on every device, in every storage, without a password of their own.
@@ -113,7 +113,7 @@ file → FastCDC chunks (~4 MB; small files are packed together)
   deletes objects that no file has needed for more than 7 days (each device keeps its own
   count, no coordination needed). Each device packs its own journal: every 64 segments
   into one object.
-- **Password safe.** Passwords, SSH keys and web3 keys (Ethereum/EVM, Solana), in groups
+- **Password safe.** Passwords, SSH keys, GPG keys and web3 keys (Ethereum/EVM, Solana), in groups
   with a picture and a name. A record is a `secret` operation in the same device
   journals, so it syncs like the file tree (concurrent edits give a conflict copy of the
   record). Inside the operation two parts are sealed with separate keys derived from the
@@ -121,7 +121,18 @@ file → FastCDC chunks (~4 MB; small files are packed together)
   secrets (password, notes, private key, key passphrase) only when the record card is
   open. Only ciphertext reaches the disk (journals, their local copies, `state.json`).
   The core derives the public SSH key, its fingerprint and the web3 address from the
-  private key itself.
+  private key itself. It can also generate the key of a new record (SSH and GPG: Ed25519
+  or RSA 4096; web3: EVM, Solana).
+- **VPN.** A `vpn` record holds a self-contained `.ovpn` configuration (sealed with the
+  secrets) and the VPN login. On Linux it can be installed into NetworkManager (`nmcli` and
+  the OpenVPN plugin are needed): the connection is for the current user only and does not
+  start by itself. The plugin keeps certificates and keys in `~/.local/share/networkmanagement`,
+  outside the vault; passwords are asked for when connecting. A record can also hold a
+  WireGuard or AmneziaWG `.conf`, or a `vpn://` key of AmneziaVPN. AmneziaWG, from a file or
+  from a key of one's own server, is installed for `awg-quick` (needs amneziawg-tools and
+  `pkexec`); a configuration with `PostUp` and the like is refused, as `awg-quick` would run
+  it as root. Subscription keys (Premium, Free) hold no tunnel, only AmneziaVPN can use them;
+  plain WireGuard is stored and saved to a file, but not installed.
 - **2FA codes (TOTP).** A `totp` record in the same safe: the secret (base32 or an
   `otpauth://totp/…` link), algorithm, digits, period and recovery codes are in the
   sealed part. The core computes the current codes (`TotpCodes`); the secret never goes
@@ -152,7 +163,7 @@ file → FastCDC chunks (~4 MB; small files are packed together)
   so it can protect its local copy without a password of its own. A paired app sees
   only its own records: not files, passwords or storages, unless the user grants it
   a scope: `passwords` (a browser: the website logins of the safe), `ssh_keys` (read
-  only) or `servers` (one server list shared by the SSH and database apps); see
+  only) or `servers` (one server list shared by the SSH, RDP and database apps); see
   § 12–14 of CONNECTOR.md. Vault → Connected apps shows each scope and takes it away
   on its own. Desktops serve the API on a separate socket found through
   `connector.json`; on Android it is the bound service `ConnectorService` (the caller

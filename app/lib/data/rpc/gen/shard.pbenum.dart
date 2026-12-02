@@ -30,6 +30,15 @@ class SecretKind extends $pb.ProtobufEnum {
   /// host[:port], username the login user, password the SSH password.
   static const SecretKind SECRET_SERVER =
       SecretKind._(5, _omitEnumNames ? '' : 'SECRET_SERVER');
+  static const SecretKind SECRET_GPG =
+      SecretKind._(6, _omitEnumNames ? '' : 'SECRET_GPG');
+
+  /// A VPN client configuration: config holds it. key_type (openvpn,
+  /// wireguard, amneziawg; keys of AmneziaVPN: amnezia-openvpn, amnezia-awg,
+  /// amnezia-api = subscription, amnezia = other), url (the server) and
+  /// comment (what a key tells about itself) are read from it by the core.
+  static const SecretKind SECRET_VPN =
+      SecretKind._(7, _omitEnumNames ? '' : 'SECRET_VPN');
 
   static const $core.List<SecretKind> values = <SecretKind>[
     SECRET_KIND_UNSPECIFIED,
@@ -38,10 +47,12 @@ class SecretKind extends $pb.ProtobufEnum {
     SECRET_WEB3,
     SECRET_TOTP,
     SECRET_SERVER,
+    SECRET_GPG,
+    SECRET_VPN,
   ];
 
   static final $core.List<SecretKind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 5);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static SecretKind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
@@ -70,6 +81,28 @@ class Web3Network extends $pb.ProtobufEnum {
   const Web3Network._(super.value, super.name);
 }
 
+class KeyAlgorithm extends $pb.ProtobufEnum {
+  static const KeyAlgorithm KEY_ALGORITHM_UNSPECIFIED =
+      KeyAlgorithm._(0, _omitEnumNames ? '' : 'KEY_ALGORITHM_UNSPECIFIED');
+  static const KeyAlgorithm KEY_ED25519 =
+      KeyAlgorithm._(1, _omitEnumNames ? '' : 'KEY_ED25519');
+  static const KeyAlgorithm KEY_RSA4096 =
+      KeyAlgorithm._(2, _omitEnumNames ? '' : 'KEY_RSA4096');
+
+  static const $core.List<KeyAlgorithm> values = <KeyAlgorithm>[
+    KEY_ALGORITHM_UNSPECIFIED,
+    KEY_ED25519,
+    KEY_RSA4096,
+  ];
+
+  static final $core.List<KeyAlgorithm?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static KeyAlgorithm? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const KeyAlgorithm._(super.value, super.name);
+}
+
 class ServerAuth extends $pb.ProtobufEnum {
   static const ServerAuth SERVER_AUTH_UNSPECIFIED =
       ServerAuth._(0, _omitEnumNames ? '' : 'SERVER_AUTH_UNSPECIFIED');
@@ -93,6 +126,25 @@ class ServerAuth extends $pb.ProtobufEnum {
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 
   const ServerAuth._(super.value, super.name);
+}
+
+class ServerProtocol extends $pb.ProtobufEnum {
+  static const ServerProtocol SERVER_PROTOCOL_SSH =
+      ServerProtocol._(0, _omitEnumNames ? '' : 'SERVER_PROTOCOL_SSH');
+  static const ServerProtocol SERVER_PROTOCOL_RDP =
+      ServerProtocol._(1, _omitEnumNames ? '' : 'SERVER_PROTOCOL_RDP');
+
+  static const $core.List<ServerProtocol> values = <ServerProtocol>[
+    SERVER_PROTOCOL_SSH,
+    SERVER_PROTOCOL_RDP,
+  ];
+
+  static final $core.List<ServerProtocol?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 1);
+  static ServerProtocol? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const ServerProtocol._(super.value, super.name);
 }
 
 class SecretImportStatus extends $pb.ProtobufEnum {

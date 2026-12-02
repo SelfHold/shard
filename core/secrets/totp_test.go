@@ -107,7 +107,7 @@ func TestPrepareTOTP(t *testing.T) {
 		t.Fatalf("%+v %+v", m, d)
 	}
 	m2, d2 := m, d
-	if err := Prepare(&m2, &d2); err != nil || m2 != m || !reflect.DeepEqual(d2, d) {
+	if err := Prepare(&m2, &d2); err != nil || !reflect.DeepEqual(m2, m) || !reflect.DeepEqual(d2, d) {
 		t.Fatalf("not idempotent: %+v %+v %v", m2, d2, err)
 	}
 	// A link with an issuer and no account; the key in lower case.

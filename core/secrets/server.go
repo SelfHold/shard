@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	"encoding/base64"
 	"net"
 	"strconv"
 	"strings"
@@ -18,15 +19,38 @@ const (
 	AuthAgent       ServerAuth = "agent"    // the device's ssh-agent
 )
 
+// ServerProtocol is how a server is reached.
+type ServerProtocol string
+
+const (
+	ProtocolSSH ServerProtocol = "" // also every entry written before the field
+	ProtocolRDP ServerProtocol = "rdp"
+)
+
+// CertFingerprintPrefix starts a trusted TLS certificate of an RDP server
+// in HostKeys: "x509 SHA256:<base64 of the SHA-256 of the DER, no padding>".
+const CertFingerprintPrefix = "x509 SHA256:"
+
+// validCertFingerprint reports whether k is a CertFingerprintPrefix line.
+func validCertFingerprint(k string) bool {
+	rest, ok := strings.CutPrefix(k, CertFingerprintPrefix)
+	if !ok {
+		return false
+	}
+	b, err := base64.RawStdEncoding.DecodeString(rest)
+	return err == nil && len(b) == 32
+}
+
 // ServerMeta is what a server entry keeps besides its address, user,
 // password and notes. None of it is secret: host keys are public.
 type ServerMeta struct {
-	Folder       string     `json:"folder,omitempty"` // "a/b" nests folders
-	Auth         ServerAuth `json:"auth,omitempty"`
-	SSHKeyID     string     `json:"ssh_key_id,omitempty"`
-	HostKeys     []string   `json:"host_keys,omitempty"` // authorized_keys lines
-	JumpServerID string     `json:"jump_server_id,omitempty"`
-	Tags         []string   `json:"tags,omitempty"`
+	Folder       string         `json:"folder,omitempty"` // "a/b" nests folders
+	Protocol     ServerProtocol `json:"protocol,omitempty"`
+	Auth         ServerAuth     `json:"auth,omitempty"`
+	SSHKeyID     string         `json:"ssh_key_id,omitempty"`
+	HostKeys     []string       `json:"host_keys,omitempty"` // authorized_keys lines
+	JumpServerID string         `json:"jump_server_id,omitempty"`
+	Tags         []string       `json:"tags,omitempty"`
 }
 
 // Limits of a server entry (it is in every op that changes it).
@@ -120,6 +144,16 @@ func prepareServer(m *Meta, d *Data) error {
 	default:
 		return invalidf("unknown way to log in %q", sv.Auth)
 	}
+	switch sv.Protocol {
+	case ProtocolSSH:
+	case ProtocolRDP:
+		if sv.Auth != AuthUnspecified && sv.Auth != AuthPassword {
+			return invalid("an RDP server logs in with a password")
+		}
+		sv.SSHKeyID = ""
+	default:
+		return invalidf("unknown protocol %q", sv.Protocol)
+	}
 	sv.SSHKeyID, sv.JumpServerID = strings.TrimSpace(sv.SSHKeyID), strings.TrimSpace(sv.JumpServerID)
 	if len(sv.SSHKeyID) > maxServerID || len(sv.JumpServerID) > maxServerID {
 		return invalid("an id is too long")
@@ -137,7 +171,11 @@ func prepareServer(m *Meta, d *Data) error {
 		if len(k) > maxHostKey {
 			return invalid("a host key is too long")
 		}
-		if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(k)); err != nil {
+		if sv.Protocol == ProtocolRDP {
+			if !validCertFingerprint(k) {
+				return invalidf("not a certificate fingerprint (%s...): %q", CertFingerprintPrefix, short(k))
+			}
+		} else if _, _, _, _, err := ssh.ParseAuthorizedKey([]byte(k)); err != nil {
 			return invalidf("not a host key (authorized_keys format): %q", short(k))
 		}
 		keys = append(keys, k)

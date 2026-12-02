@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"strings"
 	"sync"
@@ -52,8 +53,10 @@ type Login struct {
 	Modified         time.Time
 	PasswordModified time.Time         // zero: not known
 	Extra            map[string][]byte // only with data
-	DeviceName       string
-	HasData          bool
+	// Labels of apps ("<app id>.<name>" → value): listed, also without data.
+	Labels     map[string]string
+	DeviceName string
+	HasData    bool
 }
 
 // Origin is the signon realm of a URL as a user types it:
@@ -115,7 +118,7 @@ func loginOf(en secrets.Entry, deviceName string) (Login, bool) {
 	l := Login{
 		ID: en.ID, Revision: en.Version, SignonRealm: realm, URL: realm,
 		Blocked: en.Kind == secrets.KindNeverSave, Created: en.Created, Modified: en.Updated,
-		DeviceName: deviceName, DisplayName: en.Title,
+		DeviceName: deviceName, DisplayName: en.Title, Labels: maps.Clone(en.Labels),
 	}
 	if en.PasswordChangedMs > 0 {
 		l.PasswordModified = time.UnixMilli(en.PasswordChangedMs).UTC()
@@ -127,7 +130,7 @@ func loginOf(en secrets.Entry, deviceName string) (Login, bool) {
 		l.DisplayName, l.FederationOrigin = lm.DisplayName, lm.FederationOrigin
 	}
 	if l.Blocked {
-		l.DisplayName = ""
+		l.DisplayName, l.Labels = "", nil
 	}
 	if en.Data != nil {
 		l.HasData = true
@@ -353,6 +356,7 @@ func applyLogin(m *secrets.Meta, d *secrets.Data, l Login, now time.Time) error 
 		}
 	}
 	m.Username, d.Password, d.Notes, d.Extra = l.Username, l.Password, l.Notes, l.Extra
+	m.Labels = maps.Clone(l.Labels) // the whole map, like extra
 	m.URL = strings.TrimSpace(l.URL)
 	if m.URL == "" {
 		m.URL = realm
@@ -414,6 +418,18 @@ func keepLoginFields(m *secrets.Meta, d *secrets.Data, old secrets.Entry, now ti
 		}
 		if d.Extra == nil {
 			d.Extra = old.Data.Extra
+		}
+		if m.Labels == nil {
+			m.Labels = old.Labels // an editor that does not change them
+		} else {
+			// Changed in Shard: an app's extra field of the same name
+			// would contradict the label, so it goes.
+			for k := range d.Extra {
+				if m.Labels[k] != old.Labels[k] {
+					d.Extra = maps.Clone(d.Extra)
+					delete(d.Extra, k)
+				}
+			}
 		}
 		if m.Server == nil && old.Server != nil {
 			sv := *old.Server // an editor that does not know the fields

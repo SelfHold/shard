@@ -1,6 +1,6 @@
 /// Build-time identifiers (--dart-define). Never hard-coded.
 abstract final class AppConfig {
-  static const version = String.fromEnvironment('APP_VERSION', defaultValue: '0.1.0');
+  static const version = String.fromEnvironment('APP_VERSION', defaultValue: '0.4.1');
   static const buildSha = String.fromEnvironment('BUILD_SHA', defaultValue: 'dev');
   /// Unique per make run; the core built in the same run reports the same.
   static const buildId = String.fromEnvironment('BUILD_ID', defaultValue: 'dev');

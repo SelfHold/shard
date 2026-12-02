@@ -3,7 +3,9 @@
 # Every build output lands in builds/ at the repo root.
 BIN := builds
 SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo dev)
-VERSION := 0.1.0
+# The version lives in app/pubspec.yaml ("version: 0.2.0+2": name+build number);
+# packages, the daemon and the app all take it from there.
+VERSION := $(shell sed -n 's/^version: *\([^+ ]*\).*/\1/p' app/pubspec.yaml)
 # One stamp per make run: the app and the daemon built together share it, so
 # the app can tell when it talks to a daemon from another build.
 STAMP := $(shell date +%m%d.%H%M%S)

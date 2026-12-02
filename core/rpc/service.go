@@ -26,6 +26,7 @@ import (
 	"github.com/SelfHold/shard/core/engine"
 	"github.com/SelfHold/shard/core/eventlog"
 	"github.com/SelfHold/shard/core/index"
+	"github.com/SelfHold/shard/core/keyinstall"
 	"github.com/SelfHold/shard/core/lock"
 	"github.com/SelfHold/shard/core/rpc/pb"
 	"github.com/SelfHold/shard/core/secrets"
@@ -60,6 +61,8 @@ type Service struct {
 	Hooks     Hooks
 	// Log keeps recent events for the app (storage failures, sync errors).
 	Log *eventlog.Log
+	// KeyTarget is where InstallKey puts keys (zero: the user's system).
+	KeyTarget keyinstall.Target
 
 	mu    sync.Mutex
 	v     *vault.Vault
@@ -188,6 +191,7 @@ type safeReader interface {
 	Safe() engine.SafeList
 	OpenSecret(id string) (secrets.Entry, error)
 	TOTPCodes(now time.Time) []engine.TOTPCode
+	LabelKinds() []engine.LabelKind
 }
 
 // safe returns the open engine or, while the vault is unlocked but the

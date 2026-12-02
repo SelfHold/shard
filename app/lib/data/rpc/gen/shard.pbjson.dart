@@ -25,6 +25,8 @@ const SecretKind$json = {
     {'1': 'SECRET_WEB3', '2': 3},
     {'1': 'SECRET_TOTP', '2': 4},
     {'1': 'SECRET_SERVER', '2': 5},
+    {'1': 'SECRET_GPG', '2': 6},
+    {'1': 'SECRET_VPN', '2': 7},
   ],
 };
 
@@ -32,7 +34,7 @@ const SecretKind$json = {
 final $typed_data.Uint8List secretKindDescriptor = $convert.base64Decode(
     'CgpTZWNyZXRLaW5kEhsKF1NFQ1JFVF9LSU5EX1VOU1BFQ0lGSUVEEAASEwoPU0VDUkVUX1BBU1'
     'NXT1JEEAESDgoKU0VDUkVUX1NTSBACEg8KC1NFQ1JFVF9XRUIzEAMSDwoLU0VDUkVUX1RPVFAQ'
-    'BBIRCg1TRUNSRVRfU0VSVkVSEAU=');
+    'BBIRCg1TRUNSRVRfU0VSVkVSEAUSDgoKU0VDUkVUX0dQRxAGEg4KClNFQ1JFVF9WUE4QBw==');
 
 @$core.Deprecated('Use web3NetworkDescriptor instead')
 const Web3Network$json = {
@@ -48,6 +50,21 @@ const Web3Network$json = {
 final $typed_data.Uint8List web3NetworkDescriptor = $convert.base64Decode(
     'CgtXZWIzTmV0d29yaxIcChhXRUIzX05FVFdPUktfVU5TUEVDSUZJRUQQABIMCghXRUIzX0VWTR'
     'ABEg8KC1dFQjNfU09MQU5BEAI=');
+
+@$core.Deprecated('Use keyAlgorithmDescriptor instead')
+const KeyAlgorithm$json = {
+  '1': 'KeyAlgorithm',
+  '2': [
+    {'1': 'KEY_ALGORITHM_UNSPECIFIED', '2': 0},
+    {'1': 'KEY_ED25519', '2': 1},
+    {'1': 'KEY_RSA4096', '2': 2},
+  ],
+};
+
+/// Descriptor for `KeyAlgorithm`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List keyAlgorithmDescriptor = $convert.base64Decode(
+    'CgxLZXlBbGdvcml0aG0SHQoZS0VZX0FMR09SSVRITV9VTlNQRUNJRklFRBAAEg8KC0tFWV9FRD'
+    'I1NTE5EAESDwoLS0VZX1JTQTQwOTYQAg==');
 
 @$core.Deprecated('Use serverAuthDescriptor instead')
 const ServerAuth$json = {
@@ -65,6 +82,20 @@ final $typed_data.Uint8List serverAuthDescriptor = $convert.base64Decode(
     'CgpTZXJ2ZXJBdXRoEhsKF1NFUlZFUl9BVVRIX1VOU1BFQ0lGSUVEEAASGAoUU0VSVkVSX0FVVE'
     'hfUEFTU1dPUkQQARIXChNTRVJWRVJfQVVUSF9TU0hfS0VZEAISFQoRU0VSVkVSX0FVVEhfQUdF'
     'TlQQAw==');
+
+@$core.Deprecated('Use serverProtocolDescriptor instead')
+const ServerProtocol$json = {
+  '1': 'ServerProtocol',
+  '2': [
+    {'1': 'SERVER_PROTOCOL_SSH', '2': 0},
+    {'1': 'SERVER_PROTOCOL_RDP', '2': 1},
+  ],
+};
+
+/// Descriptor for `ServerProtocol`. Decode as a `google.protobuf.EnumDescriptorProto`.
+final $typed_data.Uint8List serverProtocolDescriptor = $convert.base64Decode(
+    'Cg5TZXJ2ZXJQcm90b2NvbBIXChNTRVJWRVJfUFJPVE9DT0xfU1NIEAASFwoTU0VSVkVSX1BST1'
+    'RPQ09MX1JEUBAB');
 
 @$core.Deprecated('Use secretImportStatusDescriptor instead')
 const SecretImportStatus$json = {
@@ -976,7 +1007,36 @@ const SecretEntry$json = {
       '6': '.selfhold.shard.v1.SecretServer',
       '10': 'server'
     },
+    {
+      '1': 'labels',
+      '3': 31,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.shard.v1.SecretEntry.LabelsEntry',
+      '10': 'labels'
+    },
+    {'1': 'labels_set', '3': 32, '4': 1, '5': 8, '10': 'labelsSet'},
+    {
+      '1': 'generate',
+      '3': 33,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.shard.v1.GenerateKey',
+      '10': 'generate'
+    },
+    {'1': 'config', '3': 34, '4': 1, '5': 9, '10': 'config'},
   ],
+  '3': [SecretEntry_LabelsEntry$json],
+};
+
+@$core.Deprecated('Use secretEntryDescriptor instead')
+const SecretEntry_LabelsEntry$json = {
+  '1': 'LabelsEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
 };
 
 /// Descriptor for `SecretEntry`. Decode as a `google.protobuf.DescriptorProto`.
@@ -997,7 +1057,71 @@ final $typed_data.Uint8List secretEntryDescriptor = $convert.base64Decode(
     'gZIAEoCVIKdG90cFNlY3JldBIlCg50b3RwX2FsZ29yaXRobRgaIAEoCVINdG90cEFsZ29yaXRo'
     'bRIfCgt0b3RwX2RpZ2l0cxgbIAEoBVIKdG90cERpZ2l0cxIfCgt0b3RwX3BlcmlvZBgcIAEoBV'
     'IKdG90cFBlcmlvZBIlCg5yZWNvdmVyeV9jb2RlcxgdIAMoCVINcmVjb3ZlcnlDb2RlcxI3CgZz'
-    'ZXJ2ZXIYHiABKAsyHy5zZWxmaG9sZC5zaGFyZC52MS5TZWNyZXRTZXJ2ZXJSBnNlcnZlcg==');
+    'ZXJ2ZXIYHiABKAsyHy5zZWxmaG9sZC5zaGFyZC52MS5TZWNyZXRTZXJ2ZXJSBnNlcnZlchJCCg'
+    'ZsYWJlbHMYHyADKAsyKi5zZWxmaG9sZC5zaGFyZC52MS5TZWNyZXRFbnRyeS5MYWJlbHNFbnRy'
+    'eVIGbGFiZWxzEh0KCmxhYmVsc19zZXQYICABKAhSCWxhYmVsc1NldBI6CghnZW5lcmF0ZRghIA'
+    'EoCzIeLnNlbGZob2xkLnNoYXJkLnYxLkdlbmVyYXRlS2V5UghnZW5lcmF0ZRIWCgZjb25maWcY'
+    'IiABKAlSBmNvbmZpZxo5CgtMYWJlbHNFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZR'
+    'gCIAEoCVIFdmFsdWU6AjgB');
+
+@$core.Deprecated('Use generateKeyDescriptor instead')
+const GenerateKey$json = {
+  '1': 'GenerateKey',
+  '2': [
+    {
+      '1': 'algorithm',
+      '3': 1,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.shard.v1.KeyAlgorithm',
+      '10': 'algorithm'
+    },
+    {'1': 'name', '3': 2, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'email', '3': 3, '4': 1, '5': 9, '10': 'email'},
+  ],
+};
+
+/// Descriptor for `GenerateKey`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List generateKeyDescriptor = $convert.base64Decode(
+    'CgtHZW5lcmF0ZUtleRI9CglhbGdvcml0aG0YASABKA4yHy5zZWxmaG9sZC5zaGFyZC52MS5LZX'
+    'lBbGdvcml0aG1SCWFsZ29yaXRobRISCgRuYW1lGAIgASgJUgRuYW1lEhQKBWVtYWlsGAMgASgJ'
+    'UgVlbWFpbA==');
+
+@$core.Deprecated('Use secretLabelKindDescriptor instead')
+const SecretLabelKind$json = {
+  '1': 'SecretLabelKind',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'app', '3': 2, '4': 1, '5': 9, '10': 'app'},
+    {'1': 'name', '3': 3, '4': 1, '5': 9, '10': 'name'},
+    {
+      '1': 'values',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.shard.v1.SecretLabelKind.ValuesEntry',
+      '10': 'values'
+    },
+  ],
+  '3': [SecretLabelKind_ValuesEntry$json],
+};
+
+@$core.Deprecated('Use secretLabelKindDescriptor instead')
+const SecretLabelKind_ValuesEntry$json = {
+  '1': 'ValuesEntry',
+  '2': [
+    {'1': 'key', '3': 1, '4': 1, '5': 9, '10': 'key'},
+    {'1': 'value', '3': 2, '4': 1, '5': 9, '10': 'value'},
+  ],
+  '7': {'7': true},
+};
+
+/// Descriptor for `SecretLabelKind`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List secretLabelKindDescriptor = $convert.base64Decode(
+    'Cg9TZWNyZXRMYWJlbEtpbmQSEAoDa2V5GAEgASgJUgNrZXkSEAoDYXBwGAIgASgJUgNhcHASEg'
+    'oEbmFtZRgDIAEoCVIEbmFtZRJGCgZ2YWx1ZXMYBCADKAsyLi5zZWxmaG9sZC5zaGFyZC52MS5T'
+    'ZWNyZXRMYWJlbEtpbmQuVmFsdWVzRW50cnlSBnZhbHVlcxo5CgtWYWx1ZXNFbnRyeRIQCgNrZX'
+    'kYASABKAlSA2tleRIUCgV2YWx1ZRgCIAEoCVIFdmFsdWU6AjgB');
 
 @$core.Deprecated('Use secretServerDescriptor instead')
 const SecretServer$json = {
@@ -1017,6 +1141,14 @@ const SecretServer$json = {
     {'1': 'jump_server_id', '3': 5, '4': 1, '5': 9, '10': 'jumpServerId'},
     {'1': 'tags', '3': 6, '4': 3, '5': 9, '10': 'tags'},
     {'1': 'extra_keys', '3': 7, '4': 3, '5': 9, '10': 'extraKeys'},
+    {
+      '1': 'protocol',
+      '3': 8,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.shard.v1.ServerProtocol',
+      '10': 'protocol'
+    },
   ],
 };
 
@@ -1026,7 +1158,8 @@ final $typed_data.Uint8List secretServerDescriptor = $convert.base64Decode(
     'NlbGZob2xkLnNoYXJkLnYxLlNlcnZlckF1dGhSBGF1dGgSHAoKc3NoX2tleV9pZBgDIAEoCVII'
     'c3NoS2V5SWQSGwoJaG9zdF9rZXlzGAQgAygJUghob3N0S2V5cxIkCg5qdW1wX3NlcnZlcl9pZB'
     'gFIAEoCVIManVtcFNlcnZlcklkEhIKBHRhZ3MYBiADKAlSBHRhZ3MSHQoKZXh0cmFfa2V5cxgH'
-    'IAMoCVIJZXh0cmFLZXlz');
+    'IAMoCVIJZXh0cmFLZXlzEj0KCHByb3RvY29sGAggASgOMiEuc2VsZmhvbGQuc2hhcmQudjEuU2'
+    'VydmVyUHJvdG9jb2xSCHByb3RvY29s');
 
 @$core.Deprecated('Use secretGroupDescriptor instead')
 const SecretGroup$json = {
@@ -1043,6 +1176,45 @@ const SecretGroup$json = {
 final $typed_data.Uint8List secretGroupDescriptor = $convert.base64Decode(
     'CgtTZWNyZXRHcm91cBIOCgJpZBgBIAEoCVICaWQSEgoEbmFtZRgCIAEoCVIEbmFtZRISCgRpY2'
     '9uGAMgASgMUgRpY29uEh8KC2NvbmZsaWN0X29mGAQgASgJUgpjb25mbGljdE9m');
+
+@$core.Deprecated('Use moveSecretsRequestDescriptor instead')
+const MoveSecretsRequest$json = {
+  '1': 'MoveSecretsRequest',
+  '2': [
+    {'1': 'ids', '3': 1, '4': 3, '5': 9, '10': 'ids'},
+    {'1': 'group_id', '3': 2, '4': 1, '5': 9, '10': 'groupId'},
+  ],
+};
+
+/// Descriptor for `MoveSecretsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List moveSecretsRequestDescriptor = $convert.base64Decode(
+    'ChJNb3ZlU2VjcmV0c1JlcXVlc3QSEAoDaWRzGAEgAygJUgNpZHMSGQoIZ3JvdXBfaWQYAiABKA'
+    'lSB2dyb3VwSWQ=');
+
+@$core.Deprecated('Use deleteSecretsRequestDescriptor instead')
+const DeleteSecretsRequest$json = {
+  '1': 'DeleteSecretsRequest',
+  '2': [
+    {'1': 'ids', '3': 1, '4': 3, '5': 9, '10': 'ids'},
+  ],
+};
+
+/// Descriptor for `DeleteSecretsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List deleteSecretsRequestDescriptor = $convert
+    .base64Decode('ChREZWxldGVTZWNyZXRzUmVxdWVzdBIQCgNpZHMYASADKAlSA2lkcw==');
+
+@$core.Deprecated('Use secretsChangedReplyDescriptor instead')
+const SecretsChangedReply$json = {
+  '1': 'SecretsChangedReply',
+  '2': [
+    {'1': 'changed', '3': 1, '4': 1, '5': 5, '10': 'changed'},
+  ],
+};
+
+/// Descriptor for `SecretsChangedReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List secretsChangedReplyDescriptor =
+    $convert.base64Decode(
+        'ChNTZWNyZXRzQ2hhbmdlZFJlcGx5EhgKB2NoYW5nZWQYASABKAVSB2NoYW5nZWQ=');
 
 @$core.Deprecated('Use secretsReplyDescriptor instead')
 const SecretsReply$json = {
@@ -1065,6 +1237,14 @@ const SecretsReply$json = {
       '10': 'entries'
     },
     {'1': 'broken', '3': 3, '4': 1, '5': 5, '10': 'broken'},
+    {
+      '1': 'label_kinds',
+      '3': 4,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.shard.v1.SecretLabelKind',
+      '10': 'labelKinds'
+    },
   ],
 };
 
@@ -1072,7 +1252,8 @@ const SecretsReply$json = {
 final $typed_data.Uint8List secretsReplyDescriptor = $convert.base64Decode(
     'CgxTZWNyZXRzUmVwbHkSNgoGZ3JvdXBzGAEgAygLMh4uc2VsZmhvbGQuc2hhcmQudjEuU2Vjcm'
     'V0R3JvdXBSBmdyb3VwcxI4CgdlbnRyaWVzGAIgAygLMh4uc2VsZmhvbGQuc2hhcmQudjEuU2Vj'
-    'cmV0RW50cnlSB2VudHJpZXMSFgoGYnJva2VuGAMgASgFUgZicm9rZW4=');
+    'cmV0RW50cnlSB2VudHJpZXMSFgoGYnJva2VuGAMgASgFUgZicm9rZW4SQwoLbGFiZWxfa2luZH'
+    'MYBCADKAsyIi5zZWxmaG9sZC5zaGFyZC52MS5TZWNyZXRMYWJlbEtpbmRSCmxhYmVsS2luZHM=');
 
 @$core.Deprecated('Use deriveKeyRequestDescriptor instead')
 const DeriveKeyRequest$json = {
@@ -1097,6 +1278,7 @@ const DeriveKeyRequest$json = {
     {'1': 'private_key', '3': 3, '4': 1, '5': 9, '10': 'privateKey'},
     {'1': 'passphrase', '3': 4, '4': 1, '5': 9, '10': 'passphrase'},
     {'1': 'comment', '3': 5, '4': 1, '5': 9, '10': 'comment'},
+    {'1': 'config', '3': 6, '4': 1, '5': 9, '10': 'config'},
   ],
 };
 
@@ -1105,7 +1287,36 @@ final $typed_data.Uint8List deriveKeyRequestDescriptor = $convert.base64Decode(
     'ChBEZXJpdmVLZXlSZXF1ZXN0EjEKBGtpbmQYASABKA4yHS5zZWxmaG9sZC5zaGFyZC52MS5TZW'
     'NyZXRLaW5kUgRraW5kEjgKB25ldHdvcmsYAiABKA4yHi5zZWxmaG9sZC5zaGFyZC52MS5XZWIz'
     'TmV0d29ya1IHbmV0d29yaxIfCgtwcml2YXRlX2tleRgDIAEoCVIKcHJpdmF0ZUtleRIeCgpwYX'
-    'NzcGhyYXNlGAQgASgJUgpwYXNzcGhyYXNlEhgKB2NvbW1lbnQYBSABKAlSB2NvbW1lbnQ=');
+    'NzcGhyYXNlGAQgASgJUgpwYXNzcGhyYXNlEhgKB2NvbW1lbnQYBSABKAlSB2NvbW1lbnQSFgoG'
+    'Y29uZmlnGAYgASgJUgZjb25maWc=');
+
+@$core.Deprecated('Use installKeyRequestDescriptor instead')
+const InstallKeyRequest$json = {
+  '1': 'InstallKeyRequest',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {'1': 'file_name', '3': 2, '4': 1, '5': 9, '10': 'fileName'},
+  ],
+};
+
+/// Descriptor for `InstallKeyRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List installKeyRequestDescriptor = $convert.base64Decode(
+    'ChFJbnN0YWxsS2V5UmVxdWVzdBIOCgJpZBgBIAEoCVICaWQSGwoJZmlsZV9uYW1lGAIgASgJUg'
+    'hmaWxlTmFtZQ==');
+
+@$core.Deprecated('Use installKeyReplyDescriptor instead')
+const InstallKeyReply$json = {
+  '1': 'InstallKeyReply',
+  '2': [
+    {'1': 'where', '3': 1, '4': 1, '5': 9, '10': 'where'},
+    {'1': 'already', '3': 2, '4': 1, '5': 8, '10': 'already'},
+  ],
+};
+
+/// Descriptor for `InstallKeyReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List installKeyReplyDescriptor = $convert.base64Decode(
+    'Cg9JbnN0YWxsS2V5UmVwbHkSFAoFd2hlcmUYASABKAlSBXdoZXJlEhgKB2FscmVhZHkYAiABKA'
+    'hSB2FscmVhZHk=');
 
 @$core.Deprecated('Use derivedKeyDescriptor instead')
 const DerivedKey$json = {
@@ -1115,6 +1326,7 @@ const DerivedKey$json = {
     {'1': 'public_key', '3': 2, '4': 1, '5': 9, '10': 'publicKey'},
     {'1': 'fingerprint', '3': 3, '4': 1, '5': 9, '10': 'fingerprint'},
     {'1': 'address', '3': 4, '4': 1, '5': 9, '10': 'address'},
+    {'1': 'user_id', '3': 5, '4': 1, '5': 9, '10': 'userId'},
   ],
 };
 
@@ -1122,7 +1334,7 @@ const DerivedKey$json = {
 final $typed_data.Uint8List derivedKeyDescriptor = $convert.base64Decode(
     'CgpEZXJpdmVkS2V5EhkKCGtleV90eXBlGAEgASgJUgdrZXlUeXBlEh0KCnB1YmxpY19rZXkYAi'
     'ABKAlSCXB1YmxpY0tleRIgCgtmaW5nZXJwcmludBgDIAEoCVILZmluZ2VycHJpbnQSGAoHYWRk'
-    'cmVzcxgEIAEoCVIHYWRkcmVzcw==');
+    'cmVzcxgEIAEoCVIHYWRkcmVzcxIXCgd1c2VyX2lkGAUgASgJUgZ1c2VySWQ=');
 
 @$core.Deprecated('Use totpCodeDescriptor instead')
 const TotpCode$json = {

@@ -59,9 +59,12 @@ const (
 	Shard_GetSecret_FullMethodName         = "/selfhold.shard.v1.Shard/GetSecret"
 	Shard_PutSecret_FullMethodName         = "/selfhold.shard.v1.Shard/PutSecret"
 	Shard_DeleteSecret_FullMethodName      = "/selfhold.shard.v1.Shard/DeleteSecret"
+	Shard_MoveSecrets_FullMethodName       = "/selfhold.shard.v1.Shard/MoveSecrets"
+	Shard_DeleteSecrets_FullMethodName     = "/selfhold.shard.v1.Shard/DeleteSecrets"
 	Shard_PutSecretGroup_FullMethodName    = "/selfhold.shard.v1.Shard/PutSecretGroup"
 	Shard_DeleteSecretGroup_FullMethodName = "/selfhold.shard.v1.Shard/DeleteSecretGroup"
 	Shard_DeriveKey_FullMethodName         = "/selfhold.shard.v1.Shard/DeriveKey"
+	Shard_InstallKey_FullMethodName        = "/selfhold.shard.v1.Shard/InstallKey"
 	Shard_TotpCodes_FullMethodName         = "/selfhold.shard.v1.Shard/TotpCodes"
 	Shard_UseRecoveryCode_FullMethodName   = "/selfhold.shard.v1.Shard/UseRecoveryCode"
 	Shard_CheckTotp_FullMethodName         = "/selfhold.shard.v1.Shard/CheckTotp"
@@ -142,18 +145,26 @@ type ShardClient interface {
 	GC(ctx context.Context, in *GCRequest, opts ...grpc.CallOption) (*GCReply, error)
 	// k/m for new files; Repair re-encodes existing ones.
 	SetRedundancy(ctx context.Context, in *SetRedundancyRequest, opts ...grpc.CallOption) (*Empty, error)
-	// Password safe: passwords, SSH and web3 keys in groups. Lists carry no
+	// Password safe: passwords, SSH, GPG and web3 keys in groups. Lists carry no
 	// secret fields; GetSecret opens one entry (show it, then forget it).
 	ListSecrets(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*SecretsReply, error)
 	GetSecret(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*SecretEntry, error)
 	// Creates (empty id) or replaces an entry; returns it without secrets.
 	PutSecret(ctx context.Context, in *SecretEntry, opts ...grpc.CallOption) (*SecretEntry, error)
 	DeleteSecret(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*Empty, error)
+	// Both work on many entries in one commit. Entries gone meanwhile are
+	// left out; a move also skips those already in the group.
+	MoveSecrets(ctx context.Context, in *MoveSecretsRequest, opts ...grpc.CallOption) (*SecretsChangedReply, error)
+	DeleteSecrets(ctx context.Context, in *DeleteSecretsRequest, opts ...grpc.CallOption) (*SecretsChangedReply, error)
 	PutSecretGroup(ctx context.Context, in *SecretGroup, opts ...grpc.CallOption) (*SecretGroup, error)
 	// Entries of a removed group stay, without a group.
 	DeleteSecretGroup(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*Empty, error)
 	// Public key of a private key, for the editor; nothing is stored.
 	DeriveKey(ctx context.Context, in *DeriveKeyRequest, opts ...grpc.CallOption) (*DerivedKey, error)
+	// Puts an SSH key into ~/.ssh, a GPG key into gpg and gpg-agent or a VPN
+	// into NetworkManager or /etc/amnezia of this computer (not on phones). A file with other content is never
+	// replaced: ALREADY_EXISTS.
+	InstallKey(ctx context.Context, in *InstallKeyRequest, opts ...grpc.CallOption) (*InstallKeyReply, error)
 	// Current codes of every TOTP entry (the secrets stay in the core).
 	TotpCodes(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*TotpCodesReply, error)
 	// Removes a used recovery code from a TOTP entry; returns it without secrets.
@@ -611,6 +622,26 @@ func (c *shardClient) DeleteSecret(ctx context.Context, in *IdRequest, opts ...g
 	return out, nil
 }
 
+func (c *shardClient) MoveSecrets(ctx context.Context, in *MoveSecretsRequest, opts ...grpc.CallOption) (*SecretsChangedReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SecretsChangedReply)
+	err := c.cc.Invoke(ctx, Shard_MoveSecrets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shardClient) DeleteSecrets(ctx context.Context, in *DeleteSecretsRequest, opts ...grpc.CallOption) (*SecretsChangedReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SecretsChangedReply)
+	err := c.cc.Invoke(ctx, Shard_DeleteSecrets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *shardClient) PutSecretGroup(ctx context.Context, in *SecretGroup, opts ...grpc.CallOption) (*SecretGroup, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SecretGroup)
@@ -635,6 +666,16 @@ func (c *shardClient) DeriveKey(ctx context.Context, in *DeriveKeyRequest, opts 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DerivedKey)
 	err := c.cc.Invoke(ctx, Shard_DeriveKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shardClient) InstallKey(ctx context.Context, in *InstallKeyRequest, opts ...grpc.CallOption) (*InstallKeyReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InstallKeyReply)
+	err := c.cc.Invoke(ctx, Shard_InstallKey_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -827,18 +868,26 @@ type ShardServer interface {
 	GC(context.Context, *GCRequest) (*GCReply, error)
 	// k/m for new files; Repair re-encodes existing ones.
 	SetRedundancy(context.Context, *SetRedundancyRequest) (*Empty, error)
-	// Password safe: passwords, SSH and web3 keys in groups. Lists carry no
+	// Password safe: passwords, SSH, GPG and web3 keys in groups. Lists carry no
 	// secret fields; GetSecret opens one entry (show it, then forget it).
 	ListSecrets(context.Context, *Empty) (*SecretsReply, error)
 	GetSecret(context.Context, *IdRequest) (*SecretEntry, error)
 	// Creates (empty id) or replaces an entry; returns it without secrets.
 	PutSecret(context.Context, *SecretEntry) (*SecretEntry, error)
 	DeleteSecret(context.Context, *IdRequest) (*Empty, error)
+	// Both work on many entries in one commit. Entries gone meanwhile are
+	// left out; a move also skips those already in the group.
+	MoveSecrets(context.Context, *MoveSecretsRequest) (*SecretsChangedReply, error)
+	DeleteSecrets(context.Context, *DeleteSecretsRequest) (*SecretsChangedReply, error)
 	PutSecretGroup(context.Context, *SecretGroup) (*SecretGroup, error)
 	// Entries of a removed group stay, without a group.
 	DeleteSecretGroup(context.Context, *IdRequest) (*Empty, error)
 	// Public key of a private key, for the editor; nothing is stored.
 	DeriveKey(context.Context, *DeriveKeyRequest) (*DerivedKey, error)
+	// Puts an SSH key into ~/.ssh, a GPG key into gpg and gpg-agent or a VPN
+	// into NetworkManager or /etc/amnezia of this computer (not on phones). A file with other content is never
+	// replaced: ALREADY_EXISTS.
+	InstallKey(context.Context, *InstallKeyRequest) (*InstallKeyReply, error)
 	// Current codes of every TOTP entry (the secrets stay in the core).
 	TotpCodes(context.Context, *Empty) (*TotpCodesReply, error)
 	// Removes a used recovery code from a TOTP entry; returns it without secrets.
@@ -998,6 +1047,12 @@ func (UnimplementedShardServer) PutSecret(context.Context, *SecretEntry) (*Secre
 func (UnimplementedShardServer) DeleteSecret(context.Context, *IdRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSecret not implemented")
 }
+func (UnimplementedShardServer) MoveSecrets(context.Context, *MoveSecretsRequest) (*SecretsChangedReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method MoveSecrets not implemented")
+}
+func (UnimplementedShardServer) DeleteSecrets(context.Context, *DeleteSecretsRequest) (*SecretsChangedReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method DeleteSecrets not implemented")
+}
 func (UnimplementedShardServer) PutSecretGroup(context.Context, *SecretGroup) (*SecretGroup, error) {
 	return nil, status.Error(codes.Unimplemented, "method PutSecretGroup not implemented")
 }
@@ -1006,6 +1061,9 @@ func (UnimplementedShardServer) DeleteSecretGroup(context.Context, *IdRequest) (
 }
 func (UnimplementedShardServer) DeriveKey(context.Context, *DeriveKeyRequest) (*DerivedKey, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeriveKey not implemented")
+}
+func (UnimplementedShardServer) InstallKey(context.Context, *InstallKeyRequest) (*InstallKeyReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method InstallKey not implemented")
 }
 func (UnimplementedShardServer) TotpCodes(context.Context, *Empty) (*TotpCodesReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method TotpCodes not implemented")
@@ -1767,6 +1825,42 @@ func _Shard_DeleteSecret_Handler(srv interface{}, ctx context.Context, dec func(
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Shard_MoveSecrets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MoveSecretsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).MoveSecrets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_MoveSecrets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).MoveSecrets(ctx, req.(*MoveSecretsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Shard_DeleteSecrets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteSecretsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).DeleteSecrets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_DeleteSecrets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).DeleteSecrets(ctx, req.(*DeleteSecretsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Shard_PutSecretGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SecretGroup)
 	if err := dec(in); err != nil {
@@ -1817,6 +1911,24 @@ func _Shard_DeriveKey_Handler(srv interface{}, ctx context.Context, dec func(int
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ShardServer).DeriveKey(ctx, req.(*DeriveKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Shard_InstallKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InstallKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).InstallKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_InstallKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).InstallKey(ctx, req.(*InstallKeyRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2172,6 +2284,14 @@ var Shard_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Shard_DeleteSecret_Handler,
 		},
 		{
+			MethodName: "MoveSecrets",
+			Handler:    _Shard_MoveSecrets_Handler,
+		},
+		{
+			MethodName: "DeleteSecrets",
+			Handler:    _Shard_DeleteSecrets_Handler,
+		},
+		{
 			MethodName: "PutSecretGroup",
 			Handler:    _Shard_PutSecretGroup_Handler,
 		},
@@ -2182,6 +2302,10 @@ var Shard_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeriveKey",
 			Handler:    _Shard_DeriveKey_Handler,
+		},
+		{
+			MethodName: "InstallKey",
+			Handler:    _Shard_InstallKey_Handler,
 		},
 		{
 			MethodName: "TotpCodes",

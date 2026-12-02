@@ -7,7 +7,6 @@ import 'package:window_manager/window_manager.dart';
 import '../../core/config/app_config.dart';
 import '../../core/desktop/desktop_window.dart';
 import '../../core/i18n.dart';
-import '../../core/settings/app_settings.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
@@ -149,9 +148,7 @@ class _AppShellState extends State<AppShell> {
                   selectedIndex: AppShell.mobileTabs.indexOf(_shown(ready) == Section.log ? Section.vault : _shown(ready)),
                   onDestinationSelected: (i) => _go(AppShell.mobileTabs[i]),
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                  destinations: [
-                    for (final s in AppShell.mobileTabs) NavigationDestination(icon: Icon(s.icon), label: s.label, tooltip: ''),
-                  ],
+                  destinations: [for (final s in AppShell.mobileTabs) NavigationDestination(icon: Icon(s.icon), label: s.label, tooltip: '')],
                 ),
               )
             : null,
@@ -242,8 +239,6 @@ class _Header extends StatelessWidget {
             const SizedBox(width: 12),
             _NavLink(label: tr('Lock', 'Заблокировать'), signOut: true, onTap: onLock),
           ],
-          const SizedBox(width: 16),
-          const _LangSwitch(),
           if (DesktopWindow.supported) ...[const SizedBox(width: 12), const _WindowButtons()],
         ],
       ),
@@ -262,25 +257,6 @@ class _TitleBar extends StatelessWidget {
   Widget build(BuildContext context) => DesktopWindow.supported ? DragToMoveArea(child: child) : child;
 }
 
-/// EN / RU switch (the choice is kept in app settings).
-class _LangSwitch extends StatelessWidget {
-  const _LangSwitch();
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final l in Lang.values)
-        _WindowButton(
-          label: l.name.toUpperCase(),
-          tooltip: l == Lang.en ? 'English' : 'Русский',
-          active: lang.value == l,
-          onTap: () => AppSettings.instance.setLanguage(l),
-        ),
-    ],
-  );
-}
-
 /// Minimize, maximize and close, drawn in the app's style.
 class _WindowButtons extends StatelessWidget {
   const _WindowButtons();
@@ -297,14 +273,12 @@ class _WindowButtons extends StatelessWidget {
 }
 
 class _WindowButton extends StatefulWidget {
-  const _WindowButton({required this.tooltip, required this.onTap, this.icon, this.label, this.danger = false, this.active = false});
+  const _WindowButton({required this.icon, required this.tooltip, required this.onTap, this.danger = false});
 
-  final IconData? icon;
-  final String? label;
+  final IconData icon;
   final String tooltip;
   final VoidCallback onTap;
   final bool danger;
-  final bool active;
 
   @override
   State<_WindowButton> createState() => _WindowButtonState();
@@ -316,7 +290,7 @@ class _WindowButtonState extends State<_WindowButton> {
   @override
   Widget build(BuildContext context) {
     final base = widget.danger ? HmColors.error : HmColors.accent;
-    final color = _hot || widget.active ? base : HmColors.muted;
+    final color = _hot ? base : HmColors.muted;
     return Tooltip(
       message: widget.tooltip,
       child: MouseRegion(
@@ -327,19 +301,12 @@ class _WindowButtonState extends State<_WindowButton> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
-            width: widget.label == null ? 32 : null,
+            width: 32,
             height: 28,
             margin: const EdgeInsets.only(left: 2),
-            padding: widget.label == null ? null : const EdgeInsets.symmetric(horizontal: 8),
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: HmColors.tint(base, (_hot ? 0.12 : 0.0) + (widget.active ? 0.08 : 0.0)),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: widget.active ? HmColors.tint(base, HmColors.ring) : Colors.transparent),
-            ),
-            child: widget.label != null
-                ? Text(widget.label!, style: HmText.nav.copyWith(color: color))
-                : Icon(widget.icon, size: 16, color: color),
+            decoration: BoxDecoration(color: HmColors.tint(base, _hot ? 0.12 : 0.0), borderRadius: BorderRadius.circular(6)),
+            child: Icon(widget.icon, size: 16, color: color),
           ),
         ),
       ),
@@ -414,17 +381,11 @@ class _MobileHeader extends StatelessWidget {
         children: [
           Text('Shard', style: HmText.logo.copyWith(fontSize: 18)),
           const Spacer(),
-          HmDot(
-            ok: online && !syncing,
-            label: syncing ? tr('Syncing', 'Синхронизация') : (online ? tr('Online', 'В сети') : tr('Offline', 'Не в сети')),
-          ),
+          HmDot(ok: online && !syncing, label: syncing ? tr('Syncing', 'Синхронизация') : (online ? tr('Online', 'В сети') : tr('Offline', 'Не в сети'))),
           // On a narrow desktop window the window buttons take this place.
           if (!DesktopWindow.supported) ...[
             const SizedBox(width: 8),
-            Text(
-              syncing ? tr('syncing…', 'синхронизация…') : (online ? tr('online', 'в сети') : tr('offline', 'не в сети')),
-              style: HmText.footer,
-            ),
+            Text(syncing ? tr('syncing…', 'синхронизация…') : (online ? tr('online', 'в сети') : tr('offline', 'не в сети')), style: HmText.footer),
           ],
           if (DesktopWindow.supported) ...[const SizedBox(width: 8), const _WindowButtons()],
         ],

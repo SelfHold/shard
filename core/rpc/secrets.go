@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"errors"
+	"maps"
 	"sort"
 	"time"
 
@@ -17,9 +18,11 @@ import (
 var kindToPB = map[secrets.Kind]pb.SecretKind{
 	secrets.KindPassword: pb.SecretKind_SECRET_PASSWORD,
 	secrets.KindSSH:      pb.SecretKind_SECRET_SSH,
+	secrets.KindGPG:      pb.SecretKind_SECRET_GPG,
 	secrets.KindWeb3:     pb.SecretKind_SECRET_WEB3,
 	secrets.KindTOTP:     pb.SecretKind_SECRET_TOTP,
 	secrets.KindServer:   pb.SecretKind_SECRET_SERVER,
+	secrets.KindVPN:      pb.SecretKind_SECRET_VPN,
 }
 
 var serverAuthToPB = map[secrets.ServerAuth]pb.ServerAuth{
@@ -37,12 +40,29 @@ func serverAuthFromPB(a pb.ServerAuth) secrets.ServerAuth {
 	return secrets.AuthUnspecified
 }
 
+func serverProtocolToPB(p secrets.ServerProtocol) pb.ServerProtocol {
+	if p == secrets.ProtocolRDP {
+		return pb.ServerProtocol_SERVER_PROTOCOL_RDP
+	}
+	return pb.ServerProtocol_SERVER_PROTOCOL_SSH
+}
+
+func serverProtocolFromPB(p pb.ServerProtocol) secrets.ServerProtocol {
+	switch p {
+	case pb.ServerProtocol_SERVER_PROTOCOL_SSH:
+		return secrets.ProtocolSSH
+	case pb.ServerProtocol_SERVER_PROTOCOL_RDP:
+		return secrets.ProtocolRDP
+	}
+	return secrets.ServerProtocol(p.String()) // refused by Prepare
+}
+
 func serverToPB(sv *secrets.ServerMeta, d *secrets.Data) *pb.SecretServer {
 	if sv == nil {
 		return nil
 	}
 	out := &pb.SecretServer{Folder: sv.Folder, Auth: serverAuthToPB[sv.Auth], SshKeyId: sv.SSHKeyID,
-		HostKeys: sv.HostKeys, JumpServerId: sv.JumpServerID, Tags: sv.Tags}
+		HostKeys: sv.HostKeys, JumpServerId: sv.JumpServerID, Tags: sv.Tags, Protocol: serverProtocolToPB(sv.Protocol)}
 	if d != nil {
 		for k := range d.Extra {
 			out.ExtraKeys = append(out.ExtraKeys, k)
@@ -57,7 +77,7 @@ func serverFromPB(sv *pb.SecretServer) *secrets.ServerMeta {
 		return nil // PutSecret keeps the stored fields
 	}
 	return &secrets.ServerMeta{Folder: sv.Folder, Auth: serverAuthFromPB(sv.Auth), SSHKeyID: sv.SshKeyId,
-		HostKeys: sv.HostKeys, JumpServerID: sv.JumpServerId, Tags: sv.Tags}
+		HostKeys: sv.HostKeys, JumpServerID: sv.JumpServerId, Tags: sv.Tags, Protocol: serverProtocolFromPB(sv.Protocol)}
 }
 
 func kindFromPB(k pb.SecretKind) secrets.Kind {
@@ -86,13 +106,23 @@ func networkFromPB(n pb.Web3Network) secrets.Network {
 	return secrets.NetworkEVM
 }
 
+func algorithmFromPB(a pb.KeyAlgorithm) secrets.Algorithm {
+	switch a {
+	case pb.KeyAlgorithm_KEY_ED25519:
+		return secrets.AlgEd25519
+	case pb.KeyAlgorithm_KEY_RSA4096:
+		return secrets.AlgRSA4096
+	}
+	return ""
+}
+
 func secretToPB(e secrets.Entry) *pb.SecretEntry {
 	out := &pb.SecretEntry{
 		Id: e.ID, Version: e.Version, Kind: kindToPB[e.Kind], Title: e.Title, GroupId: e.Group,
 		Username: e.Username, Url: e.URL, Comment: e.Comment, Network: networkToPB(e.Network),
 		KeyType: e.KeyType, PublicKey: e.PublicKey, Fingerprint: e.Fingerprint, Address: e.Address,
 		CreatedUnix: e.Created.Unix(), UpdatedUnix: e.Updated.Unix(), Device: e.Device, ConflictOf: e.ConflictOf,
-		RecoveryLeft: int32(e.RecoveryLeft), Server: serverToPB(e.Server, e.Data),
+		RecoveryLeft: int32(e.RecoveryLeft), Server: serverToPB(e.Server, e.Data), Labels: e.Labels,
 	}
 	if e.Data != nil {
 		out.Opened = true
@@ -101,6 +131,7 @@ func secretToPB(e secrets.Entry) *pb.SecretEntry {
 			out.TotpSecret, out.TotpAlgorithm, out.TotpDigits, out.TotpPeriod = t.Secret, t.Algorithm, int32(t.Digits), int32(t.Period)
 		}
 		out.RecoveryCodes = e.Data.RecoveryCodes
+		out.Config = e.Data.Config
 	}
 	return out
 }
@@ -123,6 +154,9 @@ func (s *Service) ListSecrets(context.Context, *pb.Empty) (*pb.SecretsReply, err
 	}
 	for _, en := range list.Entries {
 		out.Entries = append(out.Entries, secretToPB(en))
+	}
+	for _, k := range e.LabelKinds() {
+		out.LabelKinds = append(out.LabelKinds, &pb.SecretLabelKind{Key: k.Key, App: k.App, Name: k.Name, Values: k.Values})
 	}
 	return out, nil
 }
@@ -154,10 +188,23 @@ func (s *Service) PutSecret(ctx context.Context, r *pb.SecretEntry) (*pb.SecretE
 	if m.Kind == secrets.KindServer {
 		m.Server = serverFromPB(r.Server)
 	}
-	d := secrets.Data{Password: r.Password, Notes: r.Notes, PrivateKey: r.PrivateKey, Passphrase: r.Passphrase}
+	if r.LabelsSet {
+		m.Labels = map[string]string{} // non-nil: replace the stored ones
+		maps.Copy(m.Labels, r.Labels)
+	}
+	d := secrets.Data{Password: r.Password, Notes: r.Notes, PrivateKey: r.PrivateKey, Passphrase: r.Passphrase, Config: r.Config}
 	if m.Kind == secrets.KindTOTP {
 		d.TOTP = &secrets.TOTP{Secret: r.TotpSecret, Algorithm: r.TotpAlgorithm, Digits: int(r.TotpDigits), Period: int(r.TotpPeriod)}
 		d.RecoveryCodes = r.RecoveryCodes
+	}
+	if g := r.Generate; g != nil {
+		if r.Id != "" {
+			return nil, status.Error(codes.InvalidArgument, "a key is generated only for a new entry")
+		}
+		spec := secrets.KeySpec{Algorithm: algorithmFromPB(g.Algorithm), Name: g.Name, Email: g.Email}
+		if err := secrets.Generate(m, &d, spec); err != nil {
+			return nil, toStatus(err)
+		}
 	}
 	en, err := e.PutSecret(ctx, r.Id, r.Version, m, d)
 	if err != nil {
@@ -169,6 +216,33 @@ func (s *Service) PutSecret(ctx context.Context, r *pb.SecretEntry) (*pb.SecretE
 
 func (s *Service) DeleteSecret(ctx context.Context, r *pb.IdRequest) (*pb.Empty, error) {
 	return s.deleteSecret(ctx, r.Id)
+}
+
+func (s *Service) MoveSecrets(ctx context.Context, r *pb.MoveSecretsRequest) (*pb.SecretsChangedReply, error) {
+	e, err := s.engine()
+	if err != nil {
+		return nil, err
+	}
+	return s.bulkDone(e.MoveSecrets(ctx, r.Ids, r.GroupId))
+}
+
+func (s *Service) DeleteSecrets(ctx context.Context, r *pb.DeleteSecretsRequest) (*pb.SecretsChangedReply, error) {
+	e, err := s.engine()
+	if err != nil {
+		return nil, err
+	}
+	return s.bulkDone(e.DeleteSecrets(ctx, r.Ids))
+}
+
+// bulkDone answers a bulk change and announces it once.
+func (s *Service) bulkDone(n int, err error) (*pb.SecretsChangedReply, error) {
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	if n > 0 {
+		s.secretsChanged()
+	}
+	return &pb.SecretsChangedReply{Changed: int32(n)}, nil
 }
 
 func (s *Service) DeleteSecretGroup(ctx context.Context, r *pb.IdRequest) (*pb.Empty, error) {
@@ -209,6 +283,18 @@ func (s *Service) DeriveKey(_ context.Context, r *pb.DeriveKeyRequest) (*pb.Deri
 			return nil, toStatus(err)
 		}
 		return &pb.DerivedKey{KeyType: k.Type, PublicKey: k.AuthorizedKey, Fingerprint: k.Fingerprint}, nil
+	case pb.SecretKind_SECRET_GPG:
+		k, err := secrets.GPGPublic(r.PrivateKey, r.Passphrase)
+		if err != nil {
+			return nil, toStatus(err)
+		}
+		return &pb.DerivedKey{KeyType: k.Type, PublicKey: k.PublicKey, Fingerprint: k.Fingerprint, UserId: k.UserID}, nil
+	case pb.SecretKind_SECRET_VPN:
+		v, err := secrets.ParseVPN(r.Config)
+		if err != nil {
+			return nil, toStatus(err)
+		}
+		return &pb.DerivedKey{KeyType: v.Type, Address: v.Remote, UserId: v.Label}, nil
 	case pb.SecretKind_SECRET_WEB3:
 		k, err := secrets.Web3Public(networkFromPB(r.Network), r.PrivateKey)
 		if err != nil {
@@ -216,7 +302,7 @@ func (s *Service) DeriveKey(_ context.Context, r *pb.DeriveKeyRequest) (*pb.Deri
 		}
 		return &pb.DerivedKey{KeyType: k.Type, PublicKey: k.PublicKey, Address: k.Address}, nil
 	}
-	return nil, status.Error(codes.InvalidArgument, "only SSH and web3 keys have a public key")
+	return nil, status.Error(codes.InvalidArgument, "only SSH, GPG and web3 keys and VPNs can be derived")
 }
 
 func (s *Service) TotpCodes(context.Context, *pb.Empty) (*pb.TotpCodesReply, error) {

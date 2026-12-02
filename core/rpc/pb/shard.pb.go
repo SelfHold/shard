@@ -32,6 +32,12 @@ const (
 	// A server reached over SSH (Connector API scope "servers"): url is
 	// host[:port], username the login user, password the SSH password.
 	SecretKind_SECRET_SERVER SecretKind = 5
+	SecretKind_SECRET_GPG    SecretKind = 6 // an OpenPGP private key, armored
+	// A VPN client configuration: config holds it. key_type (openvpn,
+	// wireguard, amneziawg; keys of AmneziaVPN: amnezia-openvpn, amnezia-awg,
+	// amnezia-api = subscription, amnezia = other), url (the server) and
+	// comment (what a key tells about itself) are read from it by the core.
+	SecretKind_SECRET_VPN SecretKind = 7
 )
 
 // Enum value maps for SecretKind.
@@ -43,6 +49,8 @@ var (
 		3: "SECRET_WEB3",
 		4: "SECRET_TOTP",
 		5: "SECRET_SERVER",
+		6: "SECRET_GPG",
+		7: "SECRET_VPN",
 	}
 	SecretKind_value = map[string]int32{
 		"SECRET_KIND_UNSPECIFIED": 0,
@@ -51,6 +59,8 @@ var (
 		"SECRET_WEB3":             3,
 		"SECRET_TOTP":             4,
 		"SECRET_SERVER":           5,
+		"SECRET_GPG":              6,
+		"SECRET_VPN":              7,
 	}
 )
 
@@ -130,6 +140,55 @@ func (Web3Network) EnumDescriptor() ([]byte, []int) {
 	return file_shard_proto_rawDescGZIP(), []int{1}
 }
 
+type KeyAlgorithm int32
+
+const (
+	KeyAlgorithm_KEY_ALGORITHM_UNSPECIFIED KeyAlgorithm = 0
+	KeyAlgorithm_KEY_ED25519               KeyAlgorithm = 1
+	KeyAlgorithm_KEY_RSA4096               KeyAlgorithm = 2
+)
+
+// Enum value maps for KeyAlgorithm.
+var (
+	KeyAlgorithm_name = map[int32]string{
+		0: "KEY_ALGORITHM_UNSPECIFIED",
+		1: "KEY_ED25519",
+		2: "KEY_RSA4096",
+	}
+	KeyAlgorithm_value = map[string]int32{
+		"KEY_ALGORITHM_UNSPECIFIED": 0,
+		"KEY_ED25519":               1,
+		"KEY_RSA4096":               2,
+	}
+)
+
+func (x KeyAlgorithm) Enum() *KeyAlgorithm {
+	p := new(KeyAlgorithm)
+	*p = x
+	return p
+}
+
+func (x KeyAlgorithm) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (KeyAlgorithm) Descriptor() protoreflect.EnumDescriptor {
+	return file_shard_proto_enumTypes[2].Descriptor()
+}
+
+func (KeyAlgorithm) Type() protoreflect.EnumType {
+	return &file_shard_proto_enumTypes[2]
+}
+
+func (x KeyAlgorithm) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use KeyAlgorithm.Descriptor instead.
+func (KeyAlgorithm) EnumDescriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{2}
+}
+
 type ServerAuth int32
 
 const (
@@ -166,11 +225,11 @@ func (x ServerAuth) String() string {
 }
 
 func (ServerAuth) Descriptor() protoreflect.EnumDescriptor {
-	return file_shard_proto_enumTypes[2].Descriptor()
+	return file_shard_proto_enumTypes[3].Descriptor()
 }
 
 func (ServerAuth) Type() protoreflect.EnumType {
-	return &file_shard_proto_enumTypes[2]
+	return &file_shard_proto_enumTypes[3]
 }
 
 func (x ServerAuth) Number() protoreflect.EnumNumber {
@@ -179,7 +238,53 @@ func (x ServerAuth) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ServerAuth.Descriptor instead.
 func (ServerAuth) EnumDescriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{2}
+	return file_shard_proto_rawDescGZIP(), []int{3}
+}
+
+type ServerProtocol int32
+
+const (
+	ServerProtocol_SERVER_PROTOCOL_SSH ServerProtocol = 0
+	ServerProtocol_SERVER_PROTOCOL_RDP ServerProtocol = 1
+)
+
+// Enum value maps for ServerProtocol.
+var (
+	ServerProtocol_name = map[int32]string{
+		0: "SERVER_PROTOCOL_SSH",
+		1: "SERVER_PROTOCOL_RDP",
+	}
+	ServerProtocol_value = map[string]int32{
+		"SERVER_PROTOCOL_SSH": 0,
+		"SERVER_PROTOCOL_RDP": 1,
+	}
+)
+
+func (x ServerProtocol) Enum() *ServerProtocol {
+	p := new(ServerProtocol)
+	*p = x
+	return p
+}
+
+func (x ServerProtocol) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ServerProtocol) Descriptor() protoreflect.EnumDescriptor {
+	return file_shard_proto_enumTypes[4].Descriptor()
+}
+
+func (ServerProtocol) Type() protoreflect.EnumType {
+	return &file_shard_proto_enumTypes[4]
+}
+
+func (x ServerProtocol) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ServerProtocol.Descriptor instead.
+func (ServerProtocol) EnumDescriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{4}
 }
 
 type SecretImportStatus int32
@@ -215,11 +320,11 @@ func (x SecretImportStatus) String() string {
 }
 
 func (SecretImportStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_shard_proto_enumTypes[3].Descriptor()
+	return file_shard_proto_enumTypes[5].Descriptor()
 }
 
 func (SecretImportStatus) Type() protoreflect.EnumType {
-	return &file_shard_proto_enumTypes[3]
+	return &file_shard_proto_enumTypes[5]
 }
 
 func (x SecretImportStatus) Number() protoreflect.EnumNumber {
@@ -228,7 +333,7 @@ func (x SecretImportStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SecretImportStatus.Descriptor instead.
 func (SecretImportStatus) EnumDescriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{3}
+	return file_shard_proto_rawDescGZIP(), []int{5}
 }
 
 type Event_Kind int32
@@ -276,11 +381,11 @@ func (x Event_Kind) String() string {
 }
 
 func (Event_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_shard_proto_enumTypes[4].Descriptor()
+	return file_shard_proto_enumTypes[6].Descriptor()
 }
 
 func (Event_Kind) Type() protoreflect.EnumType {
-	return &file_shard_proto_enumTypes[4]
+	return &file_shard_proto_enumTypes[6]
 }
 
 func (x Event_Kind) Number() protoreflect.EnumNumber {
@@ -3091,11 +3196,11 @@ type SecretEntry struct {
 	GroupId  string      `protobuf:"bytes,5,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"`
 	Username string      `protobuf:"bytes,6,opt,name=username,proto3" json:"username,omitempty"`
 	Url      string      `protobuf:"bytes,7,opt,name=url,proto3" json:"url,omitempty"`
-	Comment  string      `protobuf:"bytes,8,opt,name=comment,proto3" json:"comment,omitempty"` // SSH: comment of the public key line
+	Comment  string      `protobuf:"bytes,8,opt,name=comment,proto3" json:"comment,omitempty"` // SSH: comment of the public key line; GPG: user id (read only)
 	Network  Web3Network `protobuf:"varint,9,opt,name=network,proto3,enum=selfhold.shard.v1.Web3Network" json:"network,omitempty"`
 	// Derived by the core from the private key (read only).
 	KeyType      string `protobuf:"bytes,10,opt,name=key_type,json=keyType,proto3" json:"key_type,omitempty"`
-	PublicKey    string `protobuf:"bytes,11,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"` // SSH: authorized_keys line
+	PublicKey    string `protobuf:"bytes,11,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"` // SSH: authorized_keys line; GPG: armored block
 	Fingerprint  string `protobuf:"bytes,12,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	Address      string `protobuf:"bytes,13,opt,name=address,proto3" json:"address,omitempty"`
 	CreatedUnix  int64  `protobuf:"varint,14,opt,name=created_unix,json=createdUnix,proto3" json:"created_unix,omitempty"`
@@ -3108,7 +3213,7 @@ type SecretEntry struct {
 	Password   string `protobuf:"bytes,21,opt,name=password,proto3" json:"password,omitempty"`
 	Notes      string `protobuf:"bytes,22,opt,name=notes,proto3" json:"notes,omitempty"`
 	PrivateKey string `protobuf:"bytes,23,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
-	Passphrase string `protobuf:"bytes,24,opt,name=passphrase,proto3" json:"passphrase,omitempty"` // of an encrypted SSH key
+	Passphrase string `protobuf:"bytes,24,opt,name=passphrase,proto3" json:"passphrase,omitempty"` // of an encrypted SSH or GPG key
 	// TOTP. In PutSecret the secret may be an otpauth:// URI (its parameters
 	// then win); GetSecret returns the base32 key. 0 / "" = default.
 	TotpSecret    string `protobuf:"bytes,25,opt,name=totp_secret,json=totpSecret,proto3" json:"totp_secret,omitempty"`
@@ -3119,7 +3224,18 @@ type SecretEntry struct {
 	RecoveryCodes []string `protobuf:"bytes,29,rep,name=recovery_codes,json=recoveryCodes,proto3" json:"recovery_codes,omitempty"`
 	// SERVER: the fields besides url / username / password / notes. Not
 	// secret (listed); a PutSecret without it keeps the stored ones.
-	Server        *SecretServer `protobuf:"bytes,30,opt,name=server,proto3" json:"server,omitempty"`
+	Server *SecretServer `protobuf:"bytes,30,opt,name=server,proto3" json:"server,omitempty"`
+	// Labels connected apps put on a login ("enclave.profile" → "a1b2c3d4");
+	// names in SecretsReply.label_kinds. Listed.
+	Labels map[string]string `protobuf:"bytes,31,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// PutSecret: true replaces the labels with `labels` (empty = none);
+	// false keeps the stored ones.
+	LabelsSet bool `protobuf:"varint,32,opt,name=labels_set,json=labelsSet,proto3" json:"labels_set,omitempty"`
+	// PutSecret of a new SSH, GPG or WEB3 entry: the core makes the private
+	// key (private_key stays empty) and never sends it back here. With a
+	// passphrase an SSH or GPG key is encrypted with it.
+	Generate      *GenerateKey `protobuf:"bytes,33,opt,name=generate,proto3" json:"generate,omitempty"`
+	Config        string       `protobuf:"bytes,34,opt,name=config,proto3" json:"config,omitempty"` // VPN: text of the file, or the vpn:// key. Secret field.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3357,24 +3473,185 @@ func (x *SecretEntry) GetServer() *SecretServer {
 	return nil
 }
 
+func (x *SecretEntry) GetLabels() map[string]string {
+	if x != nil {
+		return x.Labels
+	}
+	return nil
+}
+
+func (x *SecretEntry) GetLabelsSet() bool {
+	if x != nil {
+		return x.LabelsSet
+	}
+	return false
+}
+
+func (x *SecretEntry) GetGenerate() *GenerateKey {
+	if x != nil {
+		return x.Generate
+	}
+	return nil
+}
+
+func (x *SecretEntry) GetConfig() string {
+	if x != nil {
+		return x.Config
+	}
+	return ""
+}
+
+type GenerateKey struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Algorithm KeyAlgorithm           `protobuf:"varint,1,opt,name=algorithm,proto3,enum=selfhold.shard.v1.KeyAlgorithm" json:"algorithm,omitempty"` // SSH and GPG
+	// GPG user id; one of them is needed.
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Email         string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GenerateKey) Reset() {
+	*x = GenerateKey{}
+	mi := &file_shard_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GenerateKey) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GenerateKey) ProtoMessage() {}
+
+func (x *GenerateKey) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GenerateKey.ProtoReflect.Descriptor instead.
+func (*GenerateKey) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *GenerateKey) GetAlgorithm() KeyAlgorithm {
+	if x != nil {
+		return x.Algorithm
+	}
+	return KeyAlgorithm_KEY_ALGORITHM_UNSPECIFIED
+}
+
+func (x *GenerateKey) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GenerateKey) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+// A label key apps put on logins, with the names its app gave it.
+type SecretLabelKind struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`                                                                                 // "<app id>.<name>"
+	App           string                 `protobuf:"bytes,2,opt,name=app,proto3" json:"app,omitempty"`                                                                                 // the app id that named it
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`                                                                               // "Enclave profile"; "" = not named
+	Values        map[string]string      `protobuf:"bytes,4,rep,name=values,proto3" json:"values,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // value → name
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretLabelKind) Reset() {
+	*x = SecretLabelKind{}
+	mi := &file_shard_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretLabelKind) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretLabelKind) ProtoMessage() {}
+
+func (x *SecretLabelKind) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretLabelKind.ProtoReflect.Descriptor instead.
+func (*SecretLabelKind) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{44}
+}
+
+func (x *SecretLabelKind) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+func (x *SecretLabelKind) GetApp() string {
+	if x != nil {
+		return x.App
+	}
+	return ""
+}
+
+func (x *SecretLabelKind) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SecretLabelKind) GetValues() map[string]string {
+	if x != nil {
+		return x.Values
+	}
+	return nil
+}
+
 type SecretServer struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	Folder       string                 `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"` // "a/b" nests folders in the apps' server trees
-	Auth         ServerAuth             `protobuf:"varint,2,opt,name=auth,proto3,enum=selfhold.shard.v1.ServerAuth" json:"auth,omitempty"`
-	SshKeyId     string                 `protobuf:"bytes,3,opt,name=ssh_key_id,json=sshKeyId,proto3" json:"ssh_key_id,omitempty"`
-	HostKeys     []string               `protobuf:"bytes,4,rep,name=host_keys,json=hostKeys,proto3" json:"host_keys,omitempty"` // trusted host keys, authorized_keys format
-	JumpServerId string                 `protobuf:"bytes,5,opt,name=jump_server_id,json=jumpServerId,proto3" json:"jump_server_id,omitempty"`
-	Tags         []string               `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Folder   string                 `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"` // "a/b" nests folders in the apps' server trees
+	Auth     ServerAuth             `protobuf:"varint,2,opt,name=auth,proto3,enum=selfhold.shard.v1.ServerAuth" json:"auth,omitempty"`
+	SshKeyId string                 `protobuf:"bytes,3,opt,name=ssh_key_id,json=sshKeyId,proto3" json:"ssh_key_id,omitempty"`
+	// Trusted host keys, authorized_keys format; RDP: certificate
+	// fingerprints, "x509 SHA256:...".
+	HostKeys     []string `protobuf:"bytes,4,rep,name=host_keys,json=hostKeys,proto3" json:"host_keys,omitempty"`
+	JumpServerId string   `protobuf:"bytes,5,opt,name=jump_server_id,json=jumpServerId,proto3" json:"jump_server_id,omitempty"`
+	Tags         []string `protobuf:"bytes,6,rep,name=tags,proto3" json:"tags,omitempty"`
 	// Fields apps keep with the server (keys "app_id.name"): only their
 	// names, for display; the values stay with the entry.
-	ExtraKeys     []string `protobuf:"bytes,7,rep,name=extra_keys,json=extraKeys,proto3" json:"extra_keys,omitempty"`
+	ExtraKeys     []string       `protobuf:"bytes,7,rep,name=extra_keys,json=extraKeys,proto3" json:"extra_keys,omitempty"`
+	Protocol      ServerProtocol `protobuf:"varint,8,opt,name=protocol,proto3,enum=selfhold.shard.v1.ServerProtocol" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SecretServer) Reset() {
 	*x = SecretServer{}
-	mi := &file_shard_proto_msgTypes[43]
+	mi := &file_shard_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3386,7 +3663,7 @@ func (x *SecretServer) String() string {
 func (*SecretServer) ProtoMessage() {}
 
 func (x *SecretServer) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[43]
+	mi := &file_shard_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3399,7 +3676,7 @@ func (x *SecretServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretServer.ProtoReflect.Descriptor instead.
 func (*SecretServer) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{43}
+	return file_shard_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SecretServer) GetFolder() string {
@@ -3451,6 +3728,13 @@ func (x *SecretServer) GetExtraKeys() []string {
 	return nil
 }
 
+func (x *SecretServer) GetProtocol() ServerProtocol {
+	if x != nil {
+		return x.Protocol
+	}
+	return ServerProtocol_SERVER_PROTOCOL_SSH
+}
+
 type SecretGroup struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -3463,7 +3747,7 @@ type SecretGroup struct {
 
 func (x *SecretGroup) Reset() {
 	*x = SecretGroup{}
-	mi := &file_shard_proto_msgTypes[44]
+	mi := &file_shard_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3475,7 +3759,7 @@ func (x *SecretGroup) String() string {
 func (*SecretGroup) ProtoMessage() {}
 
 func (x *SecretGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[44]
+	mi := &file_shard_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3488,7 +3772,7 @@ func (x *SecretGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretGroup.ProtoReflect.Descriptor instead.
 func (*SecretGroup) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{44}
+	return file_shard_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SecretGroup) GetId() string {
@@ -3519,18 +3803,160 @@ func (x *SecretGroup) GetConflictOf() string {
 	return ""
 }
 
-type SecretsReply struct {
+type MoveSecretsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Groups        []*SecretGroup         `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
-	Entries       []*SecretEntry         `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
-	Broken        int32                  `protobuf:"varint,3,opt,name=broken,proto3" json:"broken,omitempty"` // records that could not be opened
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	GroupId       string                 `protobuf:"bytes,2,opt,name=group_id,json=groupId,proto3" json:"group_id,omitempty"` // "" = no group
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveSecretsRequest) Reset() {
+	*x = MoveSecretsRequest{}
+	mi := &file_shard_proto_msgTypes[47]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveSecretsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveSecretsRequest) ProtoMessage() {}
+
+func (x *MoveSecretsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[47]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveSecretsRequest.ProtoReflect.Descriptor instead.
+func (*MoveSecretsRequest) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{47}
+}
+
+func (x *MoveSecretsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+func (x *MoveSecretsRequest) GetGroupId() string {
+	if x != nil {
+		return x.GroupId
+	}
+	return ""
+}
+
+type DeleteSecretsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"` // entries only; groups are left alone
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeleteSecretsRequest) Reset() {
+	*x = DeleteSecretsRequest{}
+	mi := &file_shard_proto_msgTypes[48]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeleteSecretsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeleteSecretsRequest) ProtoMessage() {}
+
+func (x *DeleteSecretsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[48]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeleteSecretsRequest.ProtoReflect.Descriptor instead.
+func (*DeleteSecretsRequest) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{48}
+}
+
+func (x *DeleteSecretsRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type SecretsChangedReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Changed       int32                  `protobuf:"varint,1,opt,name=changed,proto3" json:"changed,omitempty"` // entries moved or deleted
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecretsChangedReply) Reset() {
+	*x = SecretsChangedReply{}
+	mi := &file_shard_proto_msgTypes[49]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecretsChangedReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecretsChangedReply) ProtoMessage() {}
+
+func (x *SecretsChangedReply) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[49]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecretsChangedReply.ProtoReflect.Descriptor instead.
+func (*SecretsChangedReply) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{49}
+}
+
+func (x *SecretsChangedReply) GetChanged() int32 {
+	if x != nil {
+		return x.Changed
+	}
+	return 0
+}
+
+type SecretsReply struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Groups  []*SecretGroup         `protobuf:"bytes,1,rep,name=groups,proto3" json:"groups,omitempty"`
+	Entries []*SecretEntry         `protobuf:"bytes,2,rep,name=entries,proto3" json:"entries,omitempty"`
+	Broken  int32                  `protobuf:"varint,3,opt,name=broken,proto3" json:"broken,omitempty"` // records that could not be opened
+	// Every label key an app named (record "shard.labels"), by key.
+	LabelKinds    []*SecretLabelKind `protobuf:"bytes,4,rep,name=label_kinds,json=labelKinds,proto3" json:"label_kinds,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SecretsReply) Reset() {
 	*x = SecretsReply{}
-	mi := &file_shard_proto_msgTypes[45]
+	mi := &file_shard_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3542,7 +3968,7 @@ func (x *SecretsReply) String() string {
 func (*SecretsReply) ProtoMessage() {}
 
 func (x *SecretsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[45]
+	mi := &file_shard_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3555,7 +3981,7 @@ func (x *SecretsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretsReply.ProtoReflect.Descriptor instead.
 func (*SecretsReply) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{45}
+	return file_shard_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *SecretsReply) GetGroups() []*SecretGroup {
@@ -3579,20 +4005,28 @@ func (x *SecretsReply) GetBroken() int32 {
 	return 0
 }
 
+func (x *SecretsReply) GetLabelKinds() []*SecretLabelKind {
+	if x != nil {
+		return x.LabelKinds
+	}
+	return nil
+}
+
 type DeriveKeyRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Kind          SecretKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=selfhold.shard.v1.SecretKind" json:"kind,omitempty"` // SSH or WEB3
+	Kind          SecretKind             `protobuf:"varint,1,opt,name=kind,proto3,enum=selfhold.shard.v1.SecretKind" json:"kind,omitempty"` // SSH, GPG, WEB3 or VPN
 	Network       Web3Network            `protobuf:"varint,2,opt,name=network,proto3,enum=selfhold.shard.v1.Web3Network" json:"network,omitempty"`
 	PrivateKey    string                 `protobuf:"bytes,3,opt,name=private_key,json=privateKey,proto3" json:"private_key,omitempty"`
 	Passphrase    string                 `protobuf:"bytes,4,opt,name=passphrase,proto3" json:"passphrase,omitempty"`
 	Comment       string                 `protobuf:"bytes,5,opt,name=comment,proto3" json:"comment,omitempty"`
+	Config        string                 `protobuf:"bytes,6,opt,name=config,proto3" json:"config,omitempty"` // VPN: the reply has key_type, address and user_id (label)
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeriveKeyRequest) Reset() {
 	*x = DeriveKeyRequest{}
-	mi := &file_shard_proto_msgTypes[46]
+	mi := &file_shard_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3604,7 +4038,7 @@ func (x *DeriveKeyRequest) String() string {
 func (*DeriveKeyRequest) ProtoMessage() {}
 
 func (x *DeriveKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[46]
+	mi := &file_shard_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3617,7 +4051,7 @@ func (x *DeriveKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeriveKeyRequest.ProtoReflect.Descriptor instead.
 func (*DeriveKeyRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{46}
+	return file_shard_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *DeriveKeyRequest) GetKind() SecretKind {
@@ -3655,19 +4089,131 @@ func (x *DeriveKeyRequest) GetComment() string {
 	return ""
 }
 
+func (x *DeriveKeyRequest) GetConfig() string {
+	if x != nil {
+		return x.Config
+	}
+	return ""
+}
+
+type InstallKeyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	FileName      string                 `protobuf:"bytes,2,opt,name=file_name,json=fileName,proto3" json:"file_name,omitempty"` // SSH: name of the file in ~/.ssh; VPN: name of the connection or interface
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstallKeyRequest) Reset() {
+	*x = InstallKeyRequest{}
+	mi := &file_shard_proto_msgTypes[52]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallKeyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallKeyRequest) ProtoMessage() {}
+
+func (x *InstallKeyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[52]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallKeyRequest.ProtoReflect.Descriptor instead.
+func (*InstallKeyRequest) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{52}
+}
+
+func (x *InstallKeyRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *InstallKeyRequest) GetFileName() string {
+	if x != nil {
+		return x.FileName
+	}
+	return ""
+}
+
+type InstallKeyReply struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Where         string                 `protobuf:"bytes,1,opt,name=where,proto3" json:"where,omitempty"`      // SSH: path of the private key; GPG: "gpg-agent"; VPN: the connection
+	Already       bool                   `protobuf:"varint,2,opt,name=already,proto3" json:"already,omitempty"` // it was installed before
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InstallKeyReply) Reset() {
+	*x = InstallKeyReply{}
+	mi := &file_shard_proto_msgTypes[53]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InstallKeyReply) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InstallKeyReply) ProtoMessage() {}
+
+func (x *InstallKeyReply) ProtoReflect() protoreflect.Message {
+	mi := &file_shard_proto_msgTypes[53]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InstallKeyReply.ProtoReflect.Descriptor instead.
+func (*InstallKeyReply) Descriptor() ([]byte, []int) {
+	return file_shard_proto_rawDescGZIP(), []int{53}
+}
+
+func (x *InstallKeyReply) GetWhere() string {
+	if x != nil {
+		return x.Where
+	}
+	return ""
+}
+
+func (x *InstallKeyReply) GetAlready() bool {
+	if x != nil {
+		return x.Already
+	}
+	return false
+}
+
 type DerivedKey struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	KeyType       string                 `protobuf:"bytes,1,opt,name=key_type,json=keyType,proto3" json:"key_type,omitempty"`
 	PublicKey     string                 `protobuf:"bytes,2,opt,name=public_key,json=publicKey,proto3" json:"public_key,omitempty"`
 	Fingerprint   string                 `protobuf:"bytes,3,opt,name=fingerprint,proto3" json:"fingerprint,omitempty"`
 	Address       string                 `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
+	UserId        string                 `protobuf:"bytes,5,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"` // GPG
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DerivedKey) Reset() {
 	*x = DerivedKey{}
-	mi := &file_shard_proto_msgTypes[47]
+	mi := &file_shard_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3679,7 +4225,7 @@ func (x *DerivedKey) String() string {
 func (*DerivedKey) ProtoMessage() {}
 
 func (x *DerivedKey) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[47]
+	mi := &file_shard_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3692,7 +4238,7 @@ func (x *DerivedKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DerivedKey.ProtoReflect.Descriptor instead.
 func (*DerivedKey) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{47}
+	return file_shard_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *DerivedKey) GetKeyType() string {
@@ -3723,6 +4269,13 @@ func (x *DerivedKey) GetAddress() string {
 	return ""
 }
 
+func (x *DerivedKey) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
 type TotpCode struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"` // entry id
@@ -3736,7 +4289,7 @@ type TotpCode struct {
 
 func (x *TotpCode) Reset() {
 	*x = TotpCode{}
-	mi := &file_shard_proto_msgTypes[48]
+	mi := &file_shard_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3748,7 +4301,7 @@ func (x *TotpCode) String() string {
 func (*TotpCode) ProtoMessage() {}
 
 func (x *TotpCode) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[48]
+	mi := &file_shard_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3761,7 +4314,7 @@ func (x *TotpCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpCode.ProtoReflect.Descriptor instead.
 func (*TotpCode) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{48}
+	return file_shard_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *TotpCode) GetId() string {
@@ -3809,7 +4362,7 @@ type TotpCodesReply struct {
 
 func (x *TotpCodesReply) Reset() {
 	*x = TotpCodesReply{}
-	mi := &file_shard_proto_msgTypes[49]
+	mi := &file_shard_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3821,7 +4374,7 @@ func (x *TotpCodesReply) String() string {
 func (*TotpCodesReply) ProtoMessage() {}
 
 func (x *TotpCodesReply) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[49]
+	mi := &file_shard_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3834,7 +4387,7 @@ func (x *TotpCodesReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpCodesReply.ProtoReflect.Descriptor instead.
 func (*TotpCodesReply) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{49}
+	return file_shard_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *TotpCodesReply) GetCodes() []*TotpCode {
@@ -3861,7 +4414,7 @@ type RecoveryCodeRequest struct {
 
 func (x *RecoveryCodeRequest) Reset() {
 	*x = RecoveryCodeRequest{}
-	mi := &file_shard_proto_msgTypes[50]
+	mi := &file_shard_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3873,7 +4426,7 @@ func (x *RecoveryCodeRequest) String() string {
 func (*RecoveryCodeRequest) ProtoMessage() {}
 
 func (x *RecoveryCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[50]
+	mi := &file_shard_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3886,7 +4439,7 @@ func (x *RecoveryCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecoveryCodeRequest.ProtoReflect.Descriptor instead.
 func (*RecoveryCodeRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{50}
+	return file_shard_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *RecoveryCodeRequest) GetId() string {
@@ -3916,7 +4469,7 @@ type CheckTotpRequest struct {
 
 func (x *CheckTotpRequest) Reset() {
 	*x = CheckTotpRequest{}
-	mi := &file_shard_proto_msgTypes[51]
+	mi := &file_shard_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3928,7 +4481,7 @@ func (x *CheckTotpRequest) String() string {
 func (*CheckTotpRequest) ProtoMessage() {}
 
 func (x *CheckTotpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[51]
+	mi := &file_shard_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3941,7 +4494,7 @@ func (x *CheckTotpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckTotpRequest.ProtoReflect.Descriptor instead.
 func (*CheckTotpRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{51}
+	return file_shard_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CheckTotpRequest) GetSecret() string {
@@ -3995,7 +4548,7 @@ type TotpPreview struct {
 
 func (x *TotpPreview) Reset() {
 	*x = TotpPreview{}
-	mi := &file_shard_proto_msgTypes[52]
+	mi := &file_shard_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4007,7 +4560,7 @@ func (x *TotpPreview) String() string {
 func (*TotpPreview) ProtoMessage() {}
 
 func (x *TotpPreview) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[52]
+	mi := &file_shard_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4020,7 +4573,7 @@ func (x *TotpPreview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpPreview.ProtoReflect.Descriptor instead.
 func (*TotpPreview) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{52}
+	return file_shard_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *TotpPreview) GetIssuer() string {
@@ -4088,7 +4641,7 @@ type TotpLinksRequest struct {
 
 func (x *TotpLinksRequest) Reset() {
 	*x = TotpLinksRequest{}
-	mi := &file_shard_proto_msgTypes[53]
+	mi := &file_shard_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4100,7 +4653,7 @@ func (x *TotpLinksRequest) String() string {
 func (*TotpLinksRequest) ProtoMessage() {}
 
 func (x *TotpLinksRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[53]
+	mi := &file_shard_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4113,7 +4666,7 @@ func (x *TotpLinksRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpLinksRequest.ProtoReflect.Descriptor instead.
 func (*TotpLinksRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{53}
+	return file_shard_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *TotpLinksRequest) GetText() string {
@@ -4133,7 +4686,7 @@ type TotpLink struct {
 
 func (x *TotpLink) Reset() {
 	*x = TotpLink{}
-	mi := &file_shard_proto_msgTypes[54]
+	mi := &file_shard_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4145,7 +4698,7 @@ func (x *TotpLink) String() string {
 func (*TotpLink) ProtoMessage() {}
 
 func (x *TotpLink) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[54]
+	mi := &file_shard_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4158,7 +4711,7 @@ func (x *TotpLink) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpLink.ProtoReflect.Descriptor instead.
 func (*TotpLink) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{54}
+	return file_shard_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *TotpLink) GetLink() string {
@@ -4187,7 +4740,7 @@ type TotpBatch struct {
 
 func (x *TotpBatch) Reset() {
 	*x = TotpBatch{}
-	mi := &file_shard_proto_msgTypes[55]
+	mi := &file_shard_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4199,7 +4752,7 @@ func (x *TotpBatch) String() string {
 func (*TotpBatch) ProtoMessage() {}
 
 func (x *TotpBatch) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[55]
+	mi := &file_shard_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4212,7 +4765,7 @@ func (x *TotpBatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpBatch.ProtoReflect.Descriptor instead.
 func (*TotpBatch) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{55}
+	return file_shard_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *TotpBatch) GetId() int32 {
@@ -4246,7 +4799,7 @@ type TotpLinksReply struct {
 
 func (x *TotpLinksReply) Reset() {
 	*x = TotpLinksReply{}
-	mi := &file_shard_proto_msgTypes[56]
+	mi := &file_shard_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4258,7 +4811,7 @@ func (x *TotpLinksReply) String() string {
 func (*TotpLinksReply) ProtoMessage() {}
 
 func (x *TotpLinksReply) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[56]
+	mi := &file_shard_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4271,7 +4824,7 @@ func (x *TotpLinksReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TotpLinksReply.ProtoReflect.Descriptor instead.
 func (*TotpLinksReply) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{56}
+	return file_shard_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *TotpLinksReply) GetLinks() []*TotpLink {
@@ -4305,7 +4858,7 @@ type SecretImportRequest struct {
 
 func (x *SecretImportRequest) Reset() {
 	*x = SecretImportRequest{}
-	mi := &file_shard_proto_msgTypes[57]
+	mi := &file_shard_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4317,7 +4870,7 @@ func (x *SecretImportRequest) String() string {
 func (*SecretImportRequest) ProtoMessage() {}
 
 func (x *SecretImportRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[57]
+	mi := &file_shard_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4330,7 +4883,7 @@ func (x *SecretImportRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretImportRequest.ProtoReflect.Descriptor instead.
 func (*SecretImportRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{57}
+	return file_shard_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *SecretImportRequest) GetData() []byte {
@@ -4398,7 +4951,7 @@ type SecretImportItem struct {
 
 func (x *SecretImportItem) Reset() {
 	*x = SecretImportItem{}
-	mi := &file_shard_proto_msgTypes[58]
+	mi := &file_shard_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4410,7 +4963,7 @@ func (x *SecretImportItem) String() string {
 func (*SecretImportItem) ProtoMessage() {}
 
 func (x *SecretImportItem) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[58]
+	mi := &file_shard_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4423,7 +4976,7 @@ func (x *SecretImportItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretImportItem.ProtoReflect.Descriptor instead.
 func (*SecretImportItem) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{58}
+	return file_shard_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *SecretImportItem) GetKind() SecretKind {
@@ -4491,7 +5044,7 @@ type SecretImportReply struct {
 
 func (x *SecretImportReply) Reset() {
 	*x = SecretImportReply{}
-	mi := &file_shard_proto_msgTypes[59]
+	mi := &file_shard_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4503,7 +5056,7 @@ func (x *SecretImportReply) String() string {
 func (*SecretImportReply) ProtoMessage() {}
 
 func (x *SecretImportReply) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[59]
+	mi := &file_shard_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4516,7 +5069,7 @@ func (x *SecretImportReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecretImportReply.ProtoReflect.Descriptor instead.
 func (*SecretImportReply) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{59}
+	return file_shard_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SecretImportReply) GetNeedPassword() bool {
@@ -4594,7 +5147,7 @@ type PairingRequestInfo struct {
 
 func (x *PairingRequestInfo) Reset() {
 	*x = PairingRequestInfo{}
-	mi := &file_shard_proto_msgTypes[60]
+	mi := &file_shard_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4606,7 +5159,7 @@ func (x *PairingRequestInfo) String() string {
 func (*PairingRequestInfo) ProtoMessage() {}
 
 func (x *PairingRequestInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[60]
+	mi := &file_shard_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4619,7 +5172,7 @@ func (x *PairingRequestInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingRequestInfo.ProtoReflect.Descriptor instead.
 func (*PairingRequestInfo) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{60}
+	return file_shard_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *PairingRequestInfo) GetId() string {
@@ -4727,7 +5280,7 @@ type AppPairing struct {
 
 func (x *AppPairing) Reset() {
 	*x = AppPairing{}
-	mi := &file_shard_proto_msgTypes[61]
+	mi := &file_shard_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4739,7 +5292,7 @@ func (x *AppPairing) String() string {
 func (*AppPairing) ProtoMessage() {}
 
 func (x *AppPairing) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[61]
+	mi := &file_shard_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4752,7 +5305,7 @@ func (x *AppPairing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppPairing.ProtoReflect.Descriptor instead.
 func (*AppPairing) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{61}
+	return file_shard_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *AppPairing) GetId() string {
@@ -4857,7 +5410,7 @@ type AppDataInfo struct {
 
 func (x *AppDataInfo) Reset() {
 	*x = AppDataInfo{}
-	mi := &file_shard_proto_msgTypes[62]
+	mi := &file_shard_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4869,7 +5422,7 @@ func (x *AppDataInfo) String() string {
 func (*AppDataInfo) ProtoMessage() {}
 
 func (x *AppDataInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[62]
+	mi := &file_shard_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4882,7 +5435,7 @@ func (x *AppDataInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppDataInfo.ProtoReflect.Descriptor instead.
 func (*AppDataInfo) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{62}
+	return file_shard_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *AppDataInfo) GetAppId() string {
@@ -4917,7 +5470,7 @@ type AppsReply struct {
 
 func (x *AppsReply) Reset() {
 	*x = AppsReply{}
-	mi := &file_shard_proto_msgTypes[63]
+	mi := &file_shard_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4929,7 +5482,7 @@ func (x *AppsReply) String() string {
 func (*AppsReply) ProtoMessage() {}
 
 func (x *AppsReply) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[63]
+	mi := &file_shard_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4942,7 +5495,7 @@ func (x *AppsReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppsReply.ProtoReflect.Descriptor instead.
 func (*AppsReply) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{63}
+	return file_shard_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *AppsReply) GetRequests() []*PairingRequestInfo {
@@ -4979,7 +5532,7 @@ type DecidePairingRequest struct {
 
 func (x *DecidePairingRequest) Reset() {
 	*x = DecidePairingRequest{}
-	mi := &file_shard_proto_msgTypes[64]
+	mi := &file_shard_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4991,7 +5544,7 @@ func (x *DecidePairingRequest) String() string {
 func (*DecidePairingRequest) ProtoMessage() {}
 
 func (x *DecidePairingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[64]
+	mi := &file_shard_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5004,7 +5557,7 @@ func (x *DecidePairingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecidePairingRequest.ProtoReflect.Descriptor instead.
 func (*DecidePairingRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{64}
+	return file_shard_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *DecidePairingRequest) GetId() string {
@@ -5038,7 +5591,7 @@ type SetAppScopesRequest struct {
 
 func (x *SetAppScopesRequest) Reset() {
 	*x = SetAppScopesRequest{}
-	mi := &file_shard_proto_msgTypes[65]
+	mi := &file_shard_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5050,7 +5603,7 @@ func (x *SetAppScopesRequest) String() string {
 func (*SetAppScopesRequest) ProtoMessage() {}
 
 func (x *SetAppScopesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_shard_proto_msgTypes[65]
+	mi := &file_shard_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5063,7 +5616,7 @@ func (x *SetAppScopesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAppScopesRequest.ProtoReflect.Descriptor instead.
 func (*SetAppScopesRequest) Descriptor() ([]byte, []int) {
-	return file_shard_proto_rawDescGZIP(), []int{65}
+	return file_shard_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *SetAppScopesRequest) GetId() string {
@@ -5332,7 +5885,7 @@ const file_shard_proto_rawDesc = "" +
 	"\amessage\x18\a \x01(\tR\amessage\x12\x14\n" +
 	"\x05count\x18\b \x01(\x05R\x05count\"B\n" +
 	"\tLogsReply\x125\n" +
-	"\aentries\x18\x01 \x03(\v2\x1b.selfhold.shard.v1.LogEntryR\aentries\"\xac\a\n" +
+	"\aentries\x18\x01 \x03(\v2\x1b.selfhold.shard.v1.LogEntryR\aentries\"\x9e\t\n" +
 	"\vSecretEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x121\n" +
@@ -5371,7 +5924,27 @@ const file_shard_proto_rawDesc = "" +
 	"\vtotp_period\x18\x1c \x01(\x05R\n" +
 	"totpPeriod\x12%\n" +
 	"\x0erecovery_codes\x18\x1d \x03(\tR\rrecoveryCodes\x127\n" +
-	"\x06server\x18\x1e \x01(\v2\x1f.selfhold.shard.v1.SecretServerR\x06server\"\xed\x01\n" +
+	"\x06server\x18\x1e \x01(\v2\x1f.selfhold.shard.v1.SecretServerR\x06server\x12B\n" +
+	"\x06labels\x18\x1f \x03(\v2*.selfhold.shard.v1.SecretEntry.LabelsEntryR\x06labels\x12\x1d\n" +
+	"\n" +
+	"labels_set\x18  \x01(\bR\tlabelsSet\x12:\n" +
+	"\bgenerate\x18! \x01(\v2\x1e.selfhold.shard.v1.GenerateKeyR\bgenerate\x12\x16\n" +
+	"\x06config\x18\" \x01(\tR\x06config\x1a9\n" +
+	"\vLabelsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"v\n" +
+	"\vGenerateKey\x12=\n" +
+	"\talgorithm\x18\x01 \x01(\x0e2\x1f.selfhold.shard.v1.KeyAlgorithmR\talgorithm\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"\xcc\x01\n" +
+	"\x0fSecretLabelKind\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x10\n" +
+	"\x03app\x18\x02 \x01(\tR\x03app\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12F\n" +
+	"\x06values\x18\x04 \x03(\v2..selfhold.shard.v1.SecretLabelKind.ValuesEntryR\x06values\x1a9\n" +
+	"\vValuesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xac\x02\n" +
 	"\fSecretServer\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x121\n" +
 	"\x04auth\x18\x02 \x01(\x0e2\x1d.selfhold.shard.v1.ServerAuthR\x04auth\x12\x1c\n" +
@@ -5381,17 +5954,27 @@ const file_shard_proto_rawDesc = "" +
 	"\x0ejump_server_id\x18\x05 \x01(\tR\fjumpServerId\x12\x12\n" +
 	"\x04tags\x18\x06 \x03(\tR\x04tags\x12\x1d\n" +
 	"\n" +
-	"extra_keys\x18\a \x03(\tR\textraKeys\"f\n" +
+	"extra_keys\x18\a \x03(\tR\textraKeys\x12=\n" +
+	"\bprotocol\x18\b \x01(\x0e2!.selfhold.shard.v1.ServerProtocolR\bprotocol\"f\n" +
 	"\vSecretGroup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04icon\x18\x03 \x01(\fR\x04icon\x12\x1f\n" +
 	"\vconflict_of\x18\x04 \x01(\tR\n" +
-	"conflictOf\"\x98\x01\n" +
+	"conflictOf\"A\n" +
+	"\x12MoveSecretsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\x12\x19\n" +
+	"\bgroup_id\x18\x02 \x01(\tR\agroupId\"(\n" +
+	"\x14DeleteSecretsRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"/\n" +
+	"\x13SecretsChangedReply\x12\x18\n" +
+	"\achanged\x18\x01 \x01(\x05R\achanged\"\xdd\x01\n" +
 	"\fSecretsReply\x126\n" +
 	"\x06groups\x18\x01 \x03(\v2\x1e.selfhold.shard.v1.SecretGroupR\x06groups\x128\n" +
 	"\aentries\x18\x02 \x03(\v2\x1e.selfhold.shard.v1.SecretEntryR\aentries\x12\x16\n" +
-	"\x06broken\x18\x03 \x01(\x05R\x06broken\"\xda\x01\n" +
+	"\x06broken\x18\x03 \x01(\x05R\x06broken\x12C\n" +
+	"\vlabel_kinds\x18\x04 \x03(\v2\".selfhold.shard.v1.SecretLabelKindR\n" +
+	"labelKinds\"\xf2\x01\n" +
 	"\x10DeriveKeyRequest\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.selfhold.shard.v1.SecretKindR\x04kind\x128\n" +
 	"\anetwork\x18\x02 \x01(\x0e2\x1e.selfhold.shard.v1.Web3NetworkR\anetwork\x12\x1f\n" +
@@ -5400,14 +5983,22 @@ const file_shard_proto_rawDesc = "" +
 	"\n" +
 	"passphrase\x18\x04 \x01(\tR\n" +
 	"passphrase\x12\x18\n" +
-	"\acomment\x18\x05 \x01(\tR\acomment\"\x82\x01\n" +
+	"\acomment\x18\x05 \x01(\tR\acomment\x12\x16\n" +
+	"\x06config\x18\x06 \x01(\tR\x06config\"@\n" +
+	"\x11InstallKeyRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
+	"\tfile_name\x18\x02 \x01(\tR\bfileName\"A\n" +
+	"\x0fInstallKeyReply\x12\x14\n" +
+	"\x05where\x18\x01 \x01(\tR\x05where\x12\x18\n" +
+	"\aalready\x18\x02 \x01(\bR\aalready\"\x9b\x01\n" +
 	"\n" +
 	"DerivedKey\x12\x19\n" +
 	"\bkey_type\x18\x01 \x01(\tR\akeyType\x12\x1d\n" +
 	"\n" +
 	"public_key\x18\x02 \x01(\tR\tpublicKey\x12 \n" +
 	"\vfingerprint\x18\x03 \x01(\tR\vfingerprint\x12\x18\n" +
-	"\aaddress\x18\x04 \x01(\tR\aaddress\"}\n" +
+	"\aaddress\x18\x04 \x01(\tR\aaddress\x12\x17\n" +
+	"\auser_id\x18\x05 \x01(\tR\x06userId\"}\n" +
 	"\bTotpCode\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x12\n" +
@@ -5519,7 +6110,7 @@ const file_shard_proto_rawDesc = "" +
 	"\x06scopes\x18\x03 \x03(\tR\x06scopes\"=\n" +
 	"\x13SetAppScopesRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06scopes\x18\x02 \x03(\tR\x06scopes*\x83\x01\n" +
+	"\x06scopes\x18\x02 \x03(\tR\x06scopes*\xa3\x01\n" +
 	"\n" +
 	"SecretKind\x12\x1b\n" +
 	"\x17SECRET_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
@@ -5528,21 +6119,32 @@ const file_shard_proto_rawDesc = "" +
 	"SECRET_SSH\x10\x02\x12\x0f\n" +
 	"\vSECRET_WEB3\x10\x03\x12\x0f\n" +
 	"\vSECRET_TOTP\x10\x04\x12\x11\n" +
-	"\rSECRET_SERVER\x10\x05*J\n" +
+	"\rSECRET_SERVER\x10\x05\x12\x0e\n" +
+	"\n" +
+	"SECRET_GPG\x10\x06\x12\x0e\n" +
+	"\n" +
+	"SECRET_VPN\x10\a*J\n" +
 	"\vWeb3Network\x12\x1c\n" +
 	"\x18WEB3_NETWORK_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bWEB3_EVM\x10\x01\x12\x0f\n" +
-	"\vWEB3_SOLANA\x10\x02*s\n" +
+	"\vWEB3_SOLANA\x10\x02*O\n" +
+	"\fKeyAlgorithm\x12\x1d\n" +
+	"\x19KEY_ALGORITHM_UNSPECIFIED\x10\x00\x12\x0f\n" +
+	"\vKEY_ED25519\x10\x01\x12\x0f\n" +
+	"\vKEY_RSA4096\x10\x02*s\n" +
 	"\n" +
 	"ServerAuth\x12\x1b\n" +
 	"\x17SERVER_AUTH_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SERVER_AUTH_PASSWORD\x10\x01\x12\x17\n" +
 	"\x13SERVER_AUTH_SSH_KEY\x10\x02\x12\x15\n" +
-	"\x11SERVER_AUTH_AGENT\x10\x03*O\n" +
+	"\x11SERVER_AUTH_AGENT\x10\x03*B\n" +
+	"\x0eServerProtocol\x12\x17\n" +
+	"\x13SERVER_PROTOCOL_SSH\x10\x00\x12\x17\n" +
+	"\x13SERVER_PROTOCOL_RDP\x10\x01*O\n" +
 	"\x12SecretImportStatus\x12\x10\n" +
 	"\fIMPORT_ADDED\x10\x00\x12\x14\n" +
 	"\x10IMPORT_DUPLICATE\x10\x01\x12\x11\n" +
-	"\rIMPORT_FAILED\x10\x022\xef\x1f\n" +
+	"\rIMPORT_FAILED\x10\x022\x87\"\n" +
 	"\x05Shard\x12>\n" +
 	"\bGetState\x12\x18.selfhold.shard.v1.Empty\x1a\x18.selfhold.shard.v1.State\x12N\n" +
 	"\vCreateVault\x12%.selfhold.shard.v1.CreateVaultRequest\x1a\x18.selfhold.shard.v1.State\x12N\n" +
@@ -5585,10 +6187,14 @@ const file_shard_proto_rawDesc = "" +
 	"\vListSecrets\x12\x18.selfhold.shard.v1.Empty\x1a\x1f.selfhold.shard.v1.SecretsReply\x12I\n" +
 	"\tGetSecret\x12\x1c.selfhold.shard.v1.IdRequest\x1a\x1e.selfhold.shard.v1.SecretEntry\x12K\n" +
 	"\tPutSecret\x12\x1e.selfhold.shard.v1.SecretEntry\x1a\x1e.selfhold.shard.v1.SecretEntry\x12F\n" +
-	"\fDeleteSecret\x12\x1c.selfhold.shard.v1.IdRequest\x1a\x18.selfhold.shard.v1.Empty\x12P\n" +
+	"\fDeleteSecret\x12\x1c.selfhold.shard.v1.IdRequest\x1a\x18.selfhold.shard.v1.Empty\x12\\\n" +
+	"\vMoveSecrets\x12%.selfhold.shard.v1.MoveSecretsRequest\x1a&.selfhold.shard.v1.SecretsChangedReply\x12`\n" +
+	"\rDeleteSecrets\x12'.selfhold.shard.v1.DeleteSecretsRequest\x1a&.selfhold.shard.v1.SecretsChangedReply\x12P\n" +
 	"\x0ePutSecretGroup\x12\x1e.selfhold.shard.v1.SecretGroup\x1a\x1e.selfhold.shard.v1.SecretGroup\x12K\n" +
 	"\x11DeleteSecretGroup\x12\x1c.selfhold.shard.v1.IdRequest\x1a\x18.selfhold.shard.v1.Empty\x12O\n" +
-	"\tDeriveKey\x12#.selfhold.shard.v1.DeriveKeyRequest\x1a\x1d.selfhold.shard.v1.DerivedKey\x12H\n" +
+	"\tDeriveKey\x12#.selfhold.shard.v1.DeriveKeyRequest\x1a\x1d.selfhold.shard.v1.DerivedKey\x12V\n" +
+	"\n" +
+	"InstallKey\x12$.selfhold.shard.v1.InstallKeyRequest\x1a\".selfhold.shard.v1.InstallKeyReply\x12H\n" +
 	"\tTotpCodes\x12\x18.selfhold.shard.v1.Empty\x1a!.selfhold.shard.v1.TotpCodesReply\x12Y\n" +
 	"\x0fUseRecoveryCode\x12&.selfhold.shard.v1.RecoveryCodeRequest\x1a\x1e.selfhold.shard.v1.SecretEntry\x12P\n" +
 	"\tCheckTotp\x12#.selfhold.shard.v1.CheckTotpRequest\x1a\x1e.selfhold.shard.v1.TotpPreview\x12W\n" +
@@ -5613,225 +6219,248 @@ func file_shard_proto_rawDescGZIP() []byte {
 	return file_shard_proto_rawDescData
 }
 
-var file_shard_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_shard_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
+var file_shard_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_shard_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
 var file_shard_proto_goTypes = []any{
 	(SecretKind)(0),                  // 0: selfhold.shard.v1.SecretKind
 	(Web3Network)(0),                 // 1: selfhold.shard.v1.Web3Network
-	(ServerAuth)(0),                  // 2: selfhold.shard.v1.ServerAuth
-	(SecretImportStatus)(0),          // 3: selfhold.shard.v1.SecretImportStatus
-	(Event_Kind)(0),                  // 4: selfhold.shard.v1.Event.Kind
-	(*Empty)(nil),                    // 5: selfhold.shard.v1.Empty
-	(*State)(nil),                    // 6: selfhold.shard.v1.State
-	(*CreateVaultRequest)(nil),       // 7: selfhold.shard.v1.CreateVaultRequest
-	(*ImportVaultRequest)(nil),       // 8: selfhold.shard.v1.ImportVaultRequest
-	(*UnlockRequest)(nil),            // 9: selfhold.shard.v1.UnlockRequest
-	(*ChangePasswordRequest)(nil),    // 10: selfhold.shard.v1.ChangePasswordRequest
-	(*CheckPasswordRequest)(nil),     // 11: selfhold.shard.v1.CheckPasswordRequest
-	(*VaultFile)(nil),                // 12: selfhold.shard.v1.VaultFile
-	(*BackendOption)(nil),            // 13: selfhold.shard.v1.BackendOption
-	(*BackendType)(nil),              // 14: selfhold.shard.v1.BackendType
-	(*BackendTypesReply)(nil),        // 15: selfhold.shard.v1.BackendTypesReply
-	(*AddBackendRequest)(nil),        // 16: selfhold.shard.v1.AddBackendRequest
-	(*IdRequest)(nil),                // 17: selfhold.shard.v1.IdRequest
-	(*RemoveBackendRequest)(nil),     // 18: selfhold.shard.v1.RemoveBackendRequest
-	(*AuthorizeRequest)(nil),         // 19: selfhold.shard.v1.AuthorizeRequest
-	(*AuthorizeReply)(nil),           // 20: selfhold.shard.v1.AuthorizeReply
-	(*RenameBackendRequest)(nil),     // 21: selfhold.shard.v1.RenameBackendRequest
-	(*SetBackendEnabledRequest)(nil), // 22: selfhold.shard.v1.SetBackendEnabledRequest
-	(*Backend)(nil),                  // 23: selfhold.shard.v1.Backend
-	(*Device)(nil),                   // 24: selfhold.shard.v1.Device
-	(*StatusReply)(nil),              // 25: selfhold.shard.v1.StatusReply
-	(*PathRequest)(nil),              // 26: selfhold.shard.v1.PathRequest
-	(*PathsRequest)(nil),             // 27: selfhold.shard.v1.PathsRequest
-	(*SearchRequest)(nil),            // 28: selfhold.shard.v1.SearchRequest
-	(*Entry)(nil),                    // 29: selfhold.shard.v1.Entry
-	(*ListReply)(nil),                // 30: selfhold.shard.v1.ListReply
-	(*RemoveRequest)(nil),            // 31: selfhold.shard.v1.RemoveRequest
-	(*RenameRequest)(nil),            // 32: selfhold.shard.v1.RenameRequest
-	(*UploadRequest)(nil),            // 33: selfhold.shard.v1.UploadRequest
-	(*UploadReply)(nil),              // 34: selfhold.shard.v1.UploadReply
-	(*DownloadRequest)(nil),          // 35: selfhold.shard.v1.DownloadRequest
-	(*LockInfo)(nil),                 // 36: selfhold.shard.v1.LockInfo
-	(*LocksReply)(nil),               // 37: selfhold.shard.v1.LocksReply
-	(*RepairRequest)(nil),            // 38: selfhold.shard.v1.RepairRequest
-	(*RepairReply)(nil),              // 39: selfhold.shard.v1.RepairReply
-	(*GCRequest)(nil),                // 40: selfhold.shard.v1.GCRequest
-	(*GCReply)(nil),                  // 41: selfhold.shard.v1.GCReply
-	(*SetRedundancyRequest)(nil),     // 42: selfhold.shard.v1.SetRedundancyRequest
-	(*Event)(nil),                    // 43: selfhold.shard.v1.Event
-	(*LogsRequest)(nil),              // 44: selfhold.shard.v1.LogsRequest
-	(*LogEntry)(nil),                 // 45: selfhold.shard.v1.LogEntry
-	(*LogsReply)(nil),                // 46: selfhold.shard.v1.LogsReply
-	(*SecretEntry)(nil),              // 47: selfhold.shard.v1.SecretEntry
-	(*SecretServer)(nil),             // 48: selfhold.shard.v1.SecretServer
-	(*SecretGroup)(nil),              // 49: selfhold.shard.v1.SecretGroup
-	(*SecretsReply)(nil),             // 50: selfhold.shard.v1.SecretsReply
-	(*DeriveKeyRequest)(nil),         // 51: selfhold.shard.v1.DeriveKeyRequest
-	(*DerivedKey)(nil),               // 52: selfhold.shard.v1.DerivedKey
-	(*TotpCode)(nil),                 // 53: selfhold.shard.v1.TotpCode
-	(*TotpCodesReply)(nil),           // 54: selfhold.shard.v1.TotpCodesReply
-	(*RecoveryCodeRequest)(nil),      // 55: selfhold.shard.v1.RecoveryCodeRequest
-	(*CheckTotpRequest)(nil),         // 56: selfhold.shard.v1.CheckTotpRequest
-	(*TotpPreview)(nil),              // 57: selfhold.shard.v1.TotpPreview
-	(*TotpLinksRequest)(nil),         // 58: selfhold.shard.v1.TotpLinksRequest
-	(*TotpLink)(nil),                 // 59: selfhold.shard.v1.TotpLink
-	(*TotpBatch)(nil),                // 60: selfhold.shard.v1.TotpBatch
-	(*TotpLinksReply)(nil),           // 61: selfhold.shard.v1.TotpLinksReply
-	(*SecretImportRequest)(nil),      // 62: selfhold.shard.v1.SecretImportRequest
-	(*SecretImportItem)(nil),         // 63: selfhold.shard.v1.SecretImportItem
-	(*SecretImportReply)(nil),        // 64: selfhold.shard.v1.SecretImportReply
-	(*PairingRequestInfo)(nil),       // 65: selfhold.shard.v1.PairingRequestInfo
-	(*AppPairing)(nil),               // 66: selfhold.shard.v1.AppPairing
-	(*AppDataInfo)(nil),              // 67: selfhold.shard.v1.AppDataInfo
-	(*AppsReply)(nil),                // 68: selfhold.shard.v1.AppsReply
-	(*DecidePairingRequest)(nil),     // 69: selfhold.shard.v1.DecidePairingRequest
-	(*SetAppScopesRequest)(nil),      // 70: selfhold.shard.v1.SetAppScopesRequest
-	nil,                              // 71: selfhold.shard.v1.AddBackendRequest.ParamsEntry
-	nil,                              // 72: selfhold.shard.v1.AuthorizeRequest.ParamsEntry
+	(KeyAlgorithm)(0),                // 2: selfhold.shard.v1.KeyAlgorithm
+	(ServerAuth)(0),                  // 3: selfhold.shard.v1.ServerAuth
+	(ServerProtocol)(0),              // 4: selfhold.shard.v1.ServerProtocol
+	(SecretImportStatus)(0),          // 5: selfhold.shard.v1.SecretImportStatus
+	(Event_Kind)(0),                  // 6: selfhold.shard.v1.Event.Kind
+	(*Empty)(nil),                    // 7: selfhold.shard.v1.Empty
+	(*State)(nil),                    // 8: selfhold.shard.v1.State
+	(*CreateVaultRequest)(nil),       // 9: selfhold.shard.v1.CreateVaultRequest
+	(*ImportVaultRequest)(nil),       // 10: selfhold.shard.v1.ImportVaultRequest
+	(*UnlockRequest)(nil),            // 11: selfhold.shard.v1.UnlockRequest
+	(*ChangePasswordRequest)(nil),    // 12: selfhold.shard.v1.ChangePasswordRequest
+	(*CheckPasswordRequest)(nil),     // 13: selfhold.shard.v1.CheckPasswordRequest
+	(*VaultFile)(nil),                // 14: selfhold.shard.v1.VaultFile
+	(*BackendOption)(nil),            // 15: selfhold.shard.v1.BackendOption
+	(*BackendType)(nil),              // 16: selfhold.shard.v1.BackendType
+	(*BackendTypesReply)(nil),        // 17: selfhold.shard.v1.BackendTypesReply
+	(*AddBackendRequest)(nil),        // 18: selfhold.shard.v1.AddBackendRequest
+	(*IdRequest)(nil),                // 19: selfhold.shard.v1.IdRequest
+	(*RemoveBackendRequest)(nil),     // 20: selfhold.shard.v1.RemoveBackendRequest
+	(*AuthorizeRequest)(nil),         // 21: selfhold.shard.v1.AuthorizeRequest
+	(*AuthorizeReply)(nil),           // 22: selfhold.shard.v1.AuthorizeReply
+	(*RenameBackendRequest)(nil),     // 23: selfhold.shard.v1.RenameBackendRequest
+	(*SetBackendEnabledRequest)(nil), // 24: selfhold.shard.v1.SetBackendEnabledRequest
+	(*Backend)(nil),                  // 25: selfhold.shard.v1.Backend
+	(*Device)(nil),                   // 26: selfhold.shard.v1.Device
+	(*StatusReply)(nil),              // 27: selfhold.shard.v1.StatusReply
+	(*PathRequest)(nil),              // 28: selfhold.shard.v1.PathRequest
+	(*PathsRequest)(nil),             // 29: selfhold.shard.v1.PathsRequest
+	(*SearchRequest)(nil),            // 30: selfhold.shard.v1.SearchRequest
+	(*Entry)(nil),                    // 31: selfhold.shard.v1.Entry
+	(*ListReply)(nil),                // 32: selfhold.shard.v1.ListReply
+	(*RemoveRequest)(nil),            // 33: selfhold.shard.v1.RemoveRequest
+	(*RenameRequest)(nil),            // 34: selfhold.shard.v1.RenameRequest
+	(*UploadRequest)(nil),            // 35: selfhold.shard.v1.UploadRequest
+	(*UploadReply)(nil),              // 36: selfhold.shard.v1.UploadReply
+	(*DownloadRequest)(nil),          // 37: selfhold.shard.v1.DownloadRequest
+	(*LockInfo)(nil),                 // 38: selfhold.shard.v1.LockInfo
+	(*LocksReply)(nil),               // 39: selfhold.shard.v1.LocksReply
+	(*RepairRequest)(nil),            // 40: selfhold.shard.v1.RepairRequest
+	(*RepairReply)(nil),              // 41: selfhold.shard.v1.RepairReply
+	(*GCRequest)(nil),                // 42: selfhold.shard.v1.GCRequest
+	(*GCReply)(nil),                  // 43: selfhold.shard.v1.GCReply
+	(*SetRedundancyRequest)(nil),     // 44: selfhold.shard.v1.SetRedundancyRequest
+	(*Event)(nil),                    // 45: selfhold.shard.v1.Event
+	(*LogsRequest)(nil),              // 46: selfhold.shard.v1.LogsRequest
+	(*LogEntry)(nil),                 // 47: selfhold.shard.v1.LogEntry
+	(*LogsReply)(nil),                // 48: selfhold.shard.v1.LogsReply
+	(*SecretEntry)(nil),              // 49: selfhold.shard.v1.SecretEntry
+	(*GenerateKey)(nil),              // 50: selfhold.shard.v1.GenerateKey
+	(*SecretLabelKind)(nil),          // 51: selfhold.shard.v1.SecretLabelKind
+	(*SecretServer)(nil),             // 52: selfhold.shard.v1.SecretServer
+	(*SecretGroup)(nil),              // 53: selfhold.shard.v1.SecretGroup
+	(*MoveSecretsRequest)(nil),       // 54: selfhold.shard.v1.MoveSecretsRequest
+	(*DeleteSecretsRequest)(nil),     // 55: selfhold.shard.v1.DeleteSecretsRequest
+	(*SecretsChangedReply)(nil),      // 56: selfhold.shard.v1.SecretsChangedReply
+	(*SecretsReply)(nil),             // 57: selfhold.shard.v1.SecretsReply
+	(*DeriveKeyRequest)(nil),         // 58: selfhold.shard.v1.DeriveKeyRequest
+	(*InstallKeyRequest)(nil),        // 59: selfhold.shard.v1.InstallKeyRequest
+	(*InstallKeyReply)(nil),          // 60: selfhold.shard.v1.InstallKeyReply
+	(*DerivedKey)(nil),               // 61: selfhold.shard.v1.DerivedKey
+	(*TotpCode)(nil),                 // 62: selfhold.shard.v1.TotpCode
+	(*TotpCodesReply)(nil),           // 63: selfhold.shard.v1.TotpCodesReply
+	(*RecoveryCodeRequest)(nil),      // 64: selfhold.shard.v1.RecoveryCodeRequest
+	(*CheckTotpRequest)(nil),         // 65: selfhold.shard.v1.CheckTotpRequest
+	(*TotpPreview)(nil),              // 66: selfhold.shard.v1.TotpPreview
+	(*TotpLinksRequest)(nil),         // 67: selfhold.shard.v1.TotpLinksRequest
+	(*TotpLink)(nil),                 // 68: selfhold.shard.v1.TotpLink
+	(*TotpBatch)(nil),                // 69: selfhold.shard.v1.TotpBatch
+	(*TotpLinksReply)(nil),           // 70: selfhold.shard.v1.TotpLinksReply
+	(*SecretImportRequest)(nil),      // 71: selfhold.shard.v1.SecretImportRequest
+	(*SecretImportItem)(nil),         // 72: selfhold.shard.v1.SecretImportItem
+	(*SecretImportReply)(nil),        // 73: selfhold.shard.v1.SecretImportReply
+	(*PairingRequestInfo)(nil),       // 74: selfhold.shard.v1.PairingRequestInfo
+	(*AppPairing)(nil),               // 75: selfhold.shard.v1.AppPairing
+	(*AppDataInfo)(nil),              // 76: selfhold.shard.v1.AppDataInfo
+	(*AppsReply)(nil),                // 77: selfhold.shard.v1.AppsReply
+	(*DecidePairingRequest)(nil),     // 78: selfhold.shard.v1.DecidePairingRequest
+	(*SetAppScopesRequest)(nil),      // 79: selfhold.shard.v1.SetAppScopesRequest
+	nil,                              // 80: selfhold.shard.v1.AddBackendRequest.ParamsEntry
+	nil,                              // 81: selfhold.shard.v1.AuthorizeRequest.ParamsEntry
+	nil,                              // 82: selfhold.shard.v1.SecretEntry.LabelsEntry
+	nil,                              // 83: selfhold.shard.v1.SecretLabelKind.ValuesEntry
 }
 var file_shard_proto_depIdxs = []int32{
-	13, // 0: selfhold.shard.v1.BackendType.options:type_name -> selfhold.shard.v1.BackendOption
-	14, // 1: selfhold.shard.v1.BackendTypesReply.types:type_name -> selfhold.shard.v1.BackendType
-	71, // 2: selfhold.shard.v1.AddBackendRequest.params:type_name -> selfhold.shard.v1.AddBackendRequest.ParamsEntry
-	72, // 3: selfhold.shard.v1.AuthorizeRequest.params:type_name -> selfhold.shard.v1.AuthorizeRequest.ParamsEntry
-	23, // 4: selfhold.shard.v1.StatusReply.backends:type_name -> selfhold.shard.v1.Backend
-	24, // 5: selfhold.shard.v1.StatusReply.devices:type_name -> selfhold.shard.v1.Device
-	29, // 6: selfhold.shard.v1.ListReply.entries:type_name -> selfhold.shard.v1.Entry
-	36, // 7: selfhold.shard.v1.LocksReply.locks:type_name -> selfhold.shard.v1.LockInfo
-	4,  // 8: selfhold.shard.v1.Event.kind:type_name -> selfhold.shard.v1.Event.Kind
-	45, // 9: selfhold.shard.v1.LogsReply.entries:type_name -> selfhold.shard.v1.LogEntry
+	15, // 0: selfhold.shard.v1.BackendType.options:type_name -> selfhold.shard.v1.BackendOption
+	16, // 1: selfhold.shard.v1.BackendTypesReply.types:type_name -> selfhold.shard.v1.BackendType
+	80, // 2: selfhold.shard.v1.AddBackendRequest.params:type_name -> selfhold.shard.v1.AddBackendRequest.ParamsEntry
+	81, // 3: selfhold.shard.v1.AuthorizeRequest.params:type_name -> selfhold.shard.v1.AuthorizeRequest.ParamsEntry
+	25, // 4: selfhold.shard.v1.StatusReply.backends:type_name -> selfhold.shard.v1.Backend
+	26, // 5: selfhold.shard.v1.StatusReply.devices:type_name -> selfhold.shard.v1.Device
+	31, // 6: selfhold.shard.v1.ListReply.entries:type_name -> selfhold.shard.v1.Entry
+	38, // 7: selfhold.shard.v1.LocksReply.locks:type_name -> selfhold.shard.v1.LockInfo
+	6,  // 8: selfhold.shard.v1.Event.kind:type_name -> selfhold.shard.v1.Event.Kind
+	47, // 9: selfhold.shard.v1.LogsReply.entries:type_name -> selfhold.shard.v1.LogEntry
 	0,  // 10: selfhold.shard.v1.SecretEntry.kind:type_name -> selfhold.shard.v1.SecretKind
 	1,  // 11: selfhold.shard.v1.SecretEntry.network:type_name -> selfhold.shard.v1.Web3Network
-	48, // 12: selfhold.shard.v1.SecretEntry.server:type_name -> selfhold.shard.v1.SecretServer
-	2,  // 13: selfhold.shard.v1.SecretServer.auth:type_name -> selfhold.shard.v1.ServerAuth
-	49, // 14: selfhold.shard.v1.SecretsReply.groups:type_name -> selfhold.shard.v1.SecretGroup
-	47, // 15: selfhold.shard.v1.SecretsReply.entries:type_name -> selfhold.shard.v1.SecretEntry
-	0,  // 16: selfhold.shard.v1.DeriveKeyRequest.kind:type_name -> selfhold.shard.v1.SecretKind
-	1,  // 17: selfhold.shard.v1.DeriveKeyRequest.network:type_name -> selfhold.shard.v1.Web3Network
-	53, // 18: selfhold.shard.v1.TotpCodesReply.codes:type_name -> selfhold.shard.v1.TotpCode
-	57, // 19: selfhold.shard.v1.TotpLink.preview:type_name -> selfhold.shard.v1.TotpPreview
-	59, // 20: selfhold.shard.v1.TotpLinksReply.links:type_name -> selfhold.shard.v1.TotpLink
-	60, // 21: selfhold.shard.v1.TotpLinksReply.batches:type_name -> selfhold.shard.v1.TotpBatch
-	0,  // 22: selfhold.shard.v1.SecretImportItem.kind:type_name -> selfhold.shard.v1.SecretKind
-	3,  // 23: selfhold.shard.v1.SecretImportItem.status:type_name -> selfhold.shard.v1.SecretImportStatus
-	63, // 24: selfhold.shard.v1.SecretImportReply.items:type_name -> selfhold.shard.v1.SecretImportItem
-	65, // 25: selfhold.shard.v1.AppsReply.requests:type_name -> selfhold.shard.v1.PairingRequestInfo
-	66, // 26: selfhold.shard.v1.AppsReply.pairings:type_name -> selfhold.shard.v1.AppPairing
-	67, // 27: selfhold.shard.v1.AppsReply.data:type_name -> selfhold.shard.v1.AppDataInfo
-	5,  // 28: selfhold.shard.v1.Shard.GetState:input_type -> selfhold.shard.v1.Empty
-	7,  // 29: selfhold.shard.v1.Shard.CreateVault:input_type -> selfhold.shard.v1.CreateVaultRequest
-	8,  // 30: selfhold.shard.v1.Shard.ImportVault:input_type -> selfhold.shard.v1.ImportVaultRequest
-	9,  // 31: selfhold.shard.v1.Shard.Unlock:input_type -> selfhold.shard.v1.UnlockRequest
-	5,  // 32: selfhold.shard.v1.Shard.LockVault:input_type -> selfhold.shard.v1.Empty
-	10, // 33: selfhold.shard.v1.Shard.ChangePassword:input_type -> selfhold.shard.v1.ChangePasswordRequest
-	11, // 34: selfhold.shard.v1.Shard.CheckPassword:input_type -> selfhold.shard.v1.CheckPasswordRequest
-	5,  // 35: selfhold.shard.v1.Shard.ExportVault:input_type -> selfhold.shard.v1.Empty
-	5,  // 36: selfhold.shard.v1.Shard.BackendTypes:input_type -> selfhold.shard.v1.Empty
-	16, // 37: selfhold.shard.v1.Shard.AddBackend:input_type -> selfhold.shard.v1.AddBackendRequest
-	22, // 38: selfhold.shard.v1.Shard.SetBackendEnabled:input_type -> selfhold.shard.v1.SetBackendEnabledRequest
-	21, // 39: selfhold.shard.v1.Shard.RenameBackend:input_type -> selfhold.shard.v1.RenameBackendRequest
-	18, // 40: selfhold.shard.v1.Shard.RemoveBackend:input_type -> selfhold.shard.v1.RemoveBackendRequest
-	19, // 41: selfhold.shard.v1.Shard.Authorize:input_type -> selfhold.shard.v1.AuthorizeRequest
-	17, // 42: selfhold.shard.v1.Shard.Reconnect:input_type -> selfhold.shard.v1.IdRequest
-	5,  // 43: selfhold.shard.v1.Shard.Status:input_type -> selfhold.shard.v1.Empty
-	44, // 44: selfhold.shard.v1.Shard.Logs:input_type -> selfhold.shard.v1.LogsRequest
-	5,  // 45: selfhold.shard.v1.Shard.ClearLogs:input_type -> selfhold.shard.v1.Empty
-	26, // 46: selfhold.shard.v1.Shard.SetMountPoint:input_type -> selfhold.shard.v1.PathRequest
-	5,  // 47: selfhold.shard.v1.Shard.Shutdown:input_type -> selfhold.shard.v1.Empty
-	26, // 48: selfhold.shard.v1.Shard.List:input_type -> selfhold.shard.v1.PathRequest
-	28, // 49: selfhold.shard.v1.Shard.Search:input_type -> selfhold.shard.v1.SearchRequest
-	26, // 50: selfhold.shard.v1.Shard.Stat:input_type -> selfhold.shard.v1.PathRequest
-	26, // 51: selfhold.shard.v1.Shard.Mkdir:input_type -> selfhold.shard.v1.PathRequest
-	31, // 52: selfhold.shard.v1.Shard.Remove:input_type -> selfhold.shard.v1.RemoveRequest
-	32, // 53: selfhold.shard.v1.Shard.Rename:input_type -> selfhold.shard.v1.RenameRequest
-	33, // 54: selfhold.shard.v1.Shard.Upload:input_type -> selfhold.shard.v1.UploadRequest
-	35, // 55: selfhold.shard.v1.Shard.Download:input_type -> selfhold.shard.v1.DownloadRequest
-	26, // 56: selfhold.shard.v1.Shard.Pin:input_type -> selfhold.shard.v1.PathRequest
-	26, // 57: selfhold.shard.v1.Shard.Unpin:input_type -> selfhold.shard.v1.PathRequest
-	26, // 58: selfhold.shard.v1.Shard.LockHolder:input_type -> selfhold.shard.v1.PathRequest
-	27, // 59: selfhold.shard.v1.Shard.Locks:input_type -> selfhold.shard.v1.PathsRequest
-	5,  // 60: selfhold.shard.v1.Shard.Sync:input_type -> selfhold.shard.v1.Empty
-	38, // 61: selfhold.shard.v1.Shard.Repair:input_type -> selfhold.shard.v1.RepairRequest
-	40, // 62: selfhold.shard.v1.Shard.GC:input_type -> selfhold.shard.v1.GCRequest
-	42, // 63: selfhold.shard.v1.Shard.SetRedundancy:input_type -> selfhold.shard.v1.SetRedundancyRequest
-	5,  // 64: selfhold.shard.v1.Shard.ListSecrets:input_type -> selfhold.shard.v1.Empty
-	17, // 65: selfhold.shard.v1.Shard.GetSecret:input_type -> selfhold.shard.v1.IdRequest
-	47, // 66: selfhold.shard.v1.Shard.PutSecret:input_type -> selfhold.shard.v1.SecretEntry
-	17, // 67: selfhold.shard.v1.Shard.DeleteSecret:input_type -> selfhold.shard.v1.IdRequest
-	49, // 68: selfhold.shard.v1.Shard.PutSecretGroup:input_type -> selfhold.shard.v1.SecretGroup
-	17, // 69: selfhold.shard.v1.Shard.DeleteSecretGroup:input_type -> selfhold.shard.v1.IdRequest
-	51, // 70: selfhold.shard.v1.Shard.DeriveKey:input_type -> selfhold.shard.v1.DeriveKeyRequest
-	5,  // 71: selfhold.shard.v1.Shard.TotpCodes:input_type -> selfhold.shard.v1.Empty
-	55, // 72: selfhold.shard.v1.Shard.UseRecoveryCode:input_type -> selfhold.shard.v1.RecoveryCodeRequest
-	56, // 73: selfhold.shard.v1.Shard.CheckTotp:input_type -> selfhold.shard.v1.CheckTotpRequest
-	58, // 74: selfhold.shard.v1.Shard.ReadTotpLinks:input_type -> selfhold.shard.v1.TotpLinksRequest
-	62, // 75: selfhold.shard.v1.Shard.ImportSecrets:input_type -> selfhold.shard.v1.SecretImportRequest
-	5,  // 76: selfhold.shard.v1.Shard.ListApps:input_type -> selfhold.shard.v1.Empty
-	69, // 77: selfhold.shard.v1.Shard.DecidePairing:input_type -> selfhold.shard.v1.DecidePairingRequest
-	17, // 78: selfhold.shard.v1.Shard.RevokeApp:input_type -> selfhold.shard.v1.IdRequest
-	70, // 79: selfhold.shard.v1.Shard.SetAppScopes:input_type -> selfhold.shard.v1.SetAppScopesRequest
-	17, // 80: selfhold.shard.v1.Shard.DeleteAppData:input_type -> selfhold.shard.v1.IdRequest
-	5,  // 81: selfhold.shard.v1.Shard.Watch:input_type -> selfhold.shard.v1.Empty
-	6,  // 82: selfhold.shard.v1.Shard.GetState:output_type -> selfhold.shard.v1.State
-	6,  // 83: selfhold.shard.v1.Shard.CreateVault:output_type -> selfhold.shard.v1.State
-	6,  // 84: selfhold.shard.v1.Shard.ImportVault:output_type -> selfhold.shard.v1.State
-	6,  // 85: selfhold.shard.v1.Shard.Unlock:output_type -> selfhold.shard.v1.State
-	6,  // 86: selfhold.shard.v1.Shard.LockVault:output_type -> selfhold.shard.v1.State
-	5,  // 87: selfhold.shard.v1.Shard.ChangePassword:output_type -> selfhold.shard.v1.Empty
-	5,  // 88: selfhold.shard.v1.Shard.CheckPassword:output_type -> selfhold.shard.v1.Empty
-	12, // 89: selfhold.shard.v1.Shard.ExportVault:output_type -> selfhold.shard.v1.VaultFile
-	15, // 90: selfhold.shard.v1.Shard.BackendTypes:output_type -> selfhold.shard.v1.BackendTypesReply
-	23, // 91: selfhold.shard.v1.Shard.AddBackend:output_type -> selfhold.shard.v1.Backend
-	23, // 92: selfhold.shard.v1.Shard.SetBackendEnabled:output_type -> selfhold.shard.v1.Backend
-	23, // 93: selfhold.shard.v1.Shard.RenameBackend:output_type -> selfhold.shard.v1.Backend
-	5,  // 94: selfhold.shard.v1.Shard.RemoveBackend:output_type -> selfhold.shard.v1.Empty
-	20, // 95: selfhold.shard.v1.Shard.Authorize:output_type -> selfhold.shard.v1.AuthorizeReply
-	20, // 96: selfhold.shard.v1.Shard.Reconnect:output_type -> selfhold.shard.v1.AuthorizeReply
-	25, // 97: selfhold.shard.v1.Shard.Status:output_type -> selfhold.shard.v1.StatusReply
-	46, // 98: selfhold.shard.v1.Shard.Logs:output_type -> selfhold.shard.v1.LogsReply
-	5,  // 99: selfhold.shard.v1.Shard.ClearLogs:output_type -> selfhold.shard.v1.Empty
-	6,  // 100: selfhold.shard.v1.Shard.SetMountPoint:output_type -> selfhold.shard.v1.State
-	5,  // 101: selfhold.shard.v1.Shard.Shutdown:output_type -> selfhold.shard.v1.Empty
-	30, // 102: selfhold.shard.v1.Shard.List:output_type -> selfhold.shard.v1.ListReply
-	30, // 103: selfhold.shard.v1.Shard.Search:output_type -> selfhold.shard.v1.ListReply
-	29, // 104: selfhold.shard.v1.Shard.Stat:output_type -> selfhold.shard.v1.Entry
-	5,  // 105: selfhold.shard.v1.Shard.Mkdir:output_type -> selfhold.shard.v1.Empty
-	5,  // 106: selfhold.shard.v1.Shard.Remove:output_type -> selfhold.shard.v1.Empty
-	5,  // 107: selfhold.shard.v1.Shard.Rename:output_type -> selfhold.shard.v1.Empty
-	34, // 108: selfhold.shard.v1.Shard.Upload:output_type -> selfhold.shard.v1.UploadReply
-	5,  // 109: selfhold.shard.v1.Shard.Download:output_type -> selfhold.shard.v1.Empty
-	5,  // 110: selfhold.shard.v1.Shard.Pin:output_type -> selfhold.shard.v1.Empty
-	5,  // 111: selfhold.shard.v1.Shard.Unpin:output_type -> selfhold.shard.v1.Empty
-	36, // 112: selfhold.shard.v1.Shard.LockHolder:output_type -> selfhold.shard.v1.LockInfo
-	37, // 113: selfhold.shard.v1.Shard.Locks:output_type -> selfhold.shard.v1.LocksReply
-	5,  // 114: selfhold.shard.v1.Shard.Sync:output_type -> selfhold.shard.v1.Empty
-	39, // 115: selfhold.shard.v1.Shard.Repair:output_type -> selfhold.shard.v1.RepairReply
-	41, // 116: selfhold.shard.v1.Shard.GC:output_type -> selfhold.shard.v1.GCReply
-	5,  // 117: selfhold.shard.v1.Shard.SetRedundancy:output_type -> selfhold.shard.v1.Empty
-	50, // 118: selfhold.shard.v1.Shard.ListSecrets:output_type -> selfhold.shard.v1.SecretsReply
-	47, // 119: selfhold.shard.v1.Shard.GetSecret:output_type -> selfhold.shard.v1.SecretEntry
-	47, // 120: selfhold.shard.v1.Shard.PutSecret:output_type -> selfhold.shard.v1.SecretEntry
-	5,  // 121: selfhold.shard.v1.Shard.DeleteSecret:output_type -> selfhold.shard.v1.Empty
-	49, // 122: selfhold.shard.v1.Shard.PutSecretGroup:output_type -> selfhold.shard.v1.SecretGroup
-	5,  // 123: selfhold.shard.v1.Shard.DeleteSecretGroup:output_type -> selfhold.shard.v1.Empty
-	52, // 124: selfhold.shard.v1.Shard.DeriveKey:output_type -> selfhold.shard.v1.DerivedKey
-	54, // 125: selfhold.shard.v1.Shard.TotpCodes:output_type -> selfhold.shard.v1.TotpCodesReply
-	47, // 126: selfhold.shard.v1.Shard.UseRecoveryCode:output_type -> selfhold.shard.v1.SecretEntry
-	57, // 127: selfhold.shard.v1.Shard.CheckTotp:output_type -> selfhold.shard.v1.TotpPreview
-	61, // 128: selfhold.shard.v1.Shard.ReadTotpLinks:output_type -> selfhold.shard.v1.TotpLinksReply
-	64, // 129: selfhold.shard.v1.Shard.ImportSecrets:output_type -> selfhold.shard.v1.SecretImportReply
-	68, // 130: selfhold.shard.v1.Shard.ListApps:output_type -> selfhold.shard.v1.AppsReply
-	5,  // 131: selfhold.shard.v1.Shard.DecidePairing:output_type -> selfhold.shard.v1.Empty
-	5,  // 132: selfhold.shard.v1.Shard.RevokeApp:output_type -> selfhold.shard.v1.Empty
-	5,  // 133: selfhold.shard.v1.Shard.SetAppScopes:output_type -> selfhold.shard.v1.Empty
-	5,  // 134: selfhold.shard.v1.Shard.DeleteAppData:output_type -> selfhold.shard.v1.Empty
-	43, // 135: selfhold.shard.v1.Shard.Watch:output_type -> selfhold.shard.v1.Event
-	82, // [82:136] is the sub-list for method output_type
-	28, // [28:82] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	52, // 12: selfhold.shard.v1.SecretEntry.server:type_name -> selfhold.shard.v1.SecretServer
+	82, // 13: selfhold.shard.v1.SecretEntry.labels:type_name -> selfhold.shard.v1.SecretEntry.LabelsEntry
+	50, // 14: selfhold.shard.v1.SecretEntry.generate:type_name -> selfhold.shard.v1.GenerateKey
+	2,  // 15: selfhold.shard.v1.GenerateKey.algorithm:type_name -> selfhold.shard.v1.KeyAlgorithm
+	83, // 16: selfhold.shard.v1.SecretLabelKind.values:type_name -> selfhold.shard.v1.SecretLabelKind.ValuesEntry
+	3,  // 17: selfhold.shard.v1.SecretServer.auth:type_name -> selfhold.shard.v1.ServerAuth
+	4,  // 18: selfhold.shard.v1.SecretServer.protocol:type_name -> selfhold.shard.v1.ServerProtocol
+	53, // 19: selfhold.shard.v1.SecretsReply.groups:type_name -> selfhold.shard.v1.SecretGroup
+	49, // 20: selfhold.shard.v1.SecretsReply.entries:type_name -> selfhold.shard.v1.SecretEntry
+	51, // 21: selfhold.shard.v1.SecretsReply.label_kinds:type_name -> selfhold.shard.v1.SecretLabelKind
+	0,  // 22: selfhold.shard.v1.DeriveKeyRequest.kind:type_name -> selfhold.shard.v1.SecretKind
+	1,  // 23: selfhold.shard.v1.DeriveKeyRequest.network:type_name -> selfhold.shard.v1.Web3Network
+	62, // 24: selfhold.shard.v1.TotpCodesReply.codes:type_name -> selfhold.shard.v1.TotpCode
+	66, // 25: selfhold.shard.v1.TotpLink.preview:type_name -> selfhold.shard.v1.TotpPreview
+	68, // 26: selfhold.shard.v1.TotpLinksReply.links:type_name -> selfhold.shard.v1.TotpLink
+	69, // 27: selfhold.shard.v1.TotpLinksReply.batches:type_name -> selfhold.shard.v1.TotpBatch
+	0,  // 28: selfhold.shard.v1.SecretImportItem.kind:type_name -> selfhold.shard.v1.SecretKind
+	5,  // 29: selfhold.shard.v1.SecretImportItem.status:type_name -> selfhold.shard.v1.SecretImportStatus
+	72, // 30: selfhold.shard.v1.SecretImportReply.items:type_name -> selfhold.shard.v1.SecretImportItem
+	74, // 31: selfhold.shard.v1.AppsReply.requests:type_name -> selfhold.shard.v1.PairingRequestInfo
+	75, // 32: selfhold.shard.v1.AppsReply.pairings:type_name -> selfhold.shard.v1.AppPairing
+	76, // 33: selfhold.shard.v1.AppsReply.data:type_name -> selfhold.shard.v1.AppDataInfo
+	7,  // 34: selfhold.shard.v1.Shard.GetState:input_type -> selfhold.shard.v1.Empty
+	9,  // 35: selfhold.shard.v1.Shard.CreateVault:input_type -> selfhold.shard.v1.CreateVaultRequest
+	10, // 36: selfhold.shard.v1.Shard.ImportVault:input_type -> selfhold.shard.v1.ImportVaultRequest
+	11, // 37: selfhold.shard.v1.Shard.Unlock:input_type -> selfhold.shard.v1.UnlockRequest
+	7,  // 38: selfhold.shard.v1.Shard.LockVault:input_type -> selfhold.shard.v1.Empty
+	12, // 39: selfhold.shard.v1.Shard.ChangePassword:input_type -> selfhold.shard.v1.ChangePasswordRequest
+	13, // 40: selfhold.shard.v1.Shard.CheckPassword:input_type -> selfhold.shard.v1.CheckPasswordRequest
+	7,  // 41: selfhold.shard.v1.Shard.ExportVault:input_type -> selfhold.shard.v1.Empty
+	7,  // 42: selfhold.shard.v1.Shard.BackendTypes:input_type -> selfhold.shard.v1.Empty
+	18, // 43: selfhold.shard.v1.Shard.AddBackend:input_type -> selfhold.shard.v1.AddBackendRequest
+	24, // 44: selfhold.shard.v1.Shard.SetBackendEnabled:input_type -> selfhold.shard.v1.SetBackendEnabledRequest
+	23, // 45: selfhold.shard.v1.Shard.RenameBackend:input_type -> selfhold.shard.v1.RenameBackendRequest
+	20, // 46: selfhold.shard.v1.Shard.RemoveBackend:input_type -> selfhold.shard.v1.RemoveBackendRequest
+	21, // 47: selfhold.shard.v1.Shard.Authorize:input_type -> selfhold.shard.v1.AuthorizeRequest
+	19, // 48: selfhold.shard.v1.Shard.Reconnect:input_type -> selfhold.shard.v1.IdRequest
+	7,  // 49: selfhold.shard.v1.Shard.Status:input_type -> selfhold.shard.v1.Empty
+	46, // 50: selfhold.shard.v1.Shard.Logs:input_type -> selfhold.shard.v1.LogsRequest
+	7,  // 51: selfhold.shard.v1.Shard.ClearLogs:input_type -> selfhold.shard.v1.Empty
+	28, // 52: selfhold.shard.v1.Shard.SetMountPoint:input_type -> selfhold.shard.v1.PathRequest
+	7,  // 53: selfhold.shard.v1.Shard.Shutdown:input_type -> selfhold.shard.v1.Empty
+	28, // 54: selfhold.shard.v1.Shard.List:input_type -> selfhold.shard.v1.PathRequest
+	30, // 55: selfhold.shard.v1.Shard.Search:input_type -> selfhold.shard.v1.SearchRequest
+	28, // 56: selfhold.shard.v1.Shard.Stat:input_type -> selfhold.shard.v1.PathRequest
+	28, // 57: selfhold.shard.v1.Shard.Mkdir:input_type -> selfhold.shard.v1.PathRequest
+	33, // 58: selfhold.shard.v1.Shard.Remove:input_type -> selfhold.shard.v1.RemoveRequest
+	34, // 59: selfhold.shard.v1.Shard.Rename:input_type -> selfhold.shard.v1.RenameRequest
+	35, // 60: selfhold.shard.v1.Shard.Upload:input_type -> selfhold.shard.v1.UploadRequest
+	37, // 61: selfhold.shard.v1.Shard.Download:input_type -> selfhold.shard.v1.DownloadRequest
+	28, // 62: selfhold.shard.v1.Shard.Pin:input_type -> selfhold.shard.v1.PathRequest
+	28, // 63: selfhold.shard.v1.Shard.Unpin:input_type -> selfhold.shard.v1.PathRequest
+	28, // 64: selfhold.shard.v1.Shard.LockHolder:input_type -> selfhold.shard.v1.PathRequest
+	29, // 65: selfhold.shard.v1.Shard.Locks:input_type -> selfhold.shard.v1.PathsRequest
+	7,  // 66: selfhold.shard.v1.Shard.Sync:input_type -> selfhold.shard.v1.Empty
+	40, // 67: selfhold.shard.v1.Shard.Repair:input_type -> selfhold.shard.v1.RepairRequest
+	42, // 68: selfhold.shard.v1.Shard.GC:input_type -> selfhold.shard.v1.GCRequest
+	44, // 69: selfhold.shard.v1.Shard.SetRedundancy:input_type -> selfhold.shard.v1.SetRedundancyRequest
+	7,  // 70: selfhold.shard.v1.Shard.ListSecrets:input_type -> selfhold.shard.v1.Empty
+	19, // 71: selfhold.shard.v1.Shard.GetSecret:input_type -> selfhold.shard.v1.IdRequest
+	49, // 72: selfhold.shard.v1.Shard.PutSecret:input_type -> selfhold.shard.v1.SecretEntry
+	19, // 73: selfhold.shard.v1.Shard.DeleteSecret:input_type -> selfhold.shard.v1.IdRequest
+	54, // 74: selfhold.shard.v1.Shard.MoveSecrets:input_type -> selfhold.shard.v1.MoveSecretsRequest
+	55, // 75: selfhold.shard.v1.Shard.DeleteSecrets:input_type -> selfhold.shard.v1.DeleteSecretsRequest
+	53, // 76: selfhold.shard.v1.Shard.PutSecretGroup:input_type -> selfhold.shard.v1.SecretGroup
+	19, // 77: selfhold.shard.v1.Shard.DeleteSecretGroup:input_type -> selfhold.shard.v1.IdRequest
+	58, // 78: selfhold.shard.v1.Shard.DeriveKey:input_type -> selfhold.shard.v1.DeriveKeyRequest
+	59, // 79: selfhold.shard.v1.Shard.InstallKey:input_type -> selfhold.shard.v1.InstallKeyRequest
+	7,  // 80: selfhold.shard.v1.Shard.TotpCodes:input_type -> selfhold.shard.v1.Empty
+	64, // 81: selfhold.shard.v1.Shard.UseRecoveryCode:input_type -> selfhold.shard.v1.RecoveryCodeRequest
+	65, // 82: selfhold.shard.v1.Shard.CheckTotp:input_type -> selfhold.shard.v1.CheckTotpRequest
+	67, // 83: selfhold.shard.v1.Shard.ReadTotpLinks:input_type -> selfhold.shard.v1.TotpLinksRequest
+	71, // 84: selfhold.shard.v1.Shard.ImportSecrets:input_type -> selfhold.shard.v1.SecretImportRequest
+	7,  // 85: selfhold.shard.v1.Shard.ListApps:input_type -> selfhold.shard.v1.Empty
+	78, // 86: selfhold.shard.v1.Shard.DecidePairing:input_type -> selfhold.shard.v1.DecidePairingRequest
+	19, // 87: selfhold.shard.v1.Shard.RevokeApp:input_type -> selfhold.shard.v1.IdRequest
+	79, // 88: selfhold.shard.v1.Shard.SetAppScopes:input_type -> selfhold.shard.v1.SetAppScopesRequest
+	19, // 89: selfhold.shard.v1.Shard.DeleteAppData:input_type -> selfhold.shard.v1.IdRequest
+	7,  // 90: selfhold.shard.v1.Shard.Watch:input_type -> selfhold.shard.v1.Empty
+	8,  // 91: selfhold.shard.v1.Shard.GetState:output_type -> selfhold.shard.v1.State
+	8,  // 92: selfhold.shard.v1.Shard.CreateVault:output_type -> selfhold.shard.v1.State
+	8,  // 93: selfhold.shard.v1.Shard.ImportVault:output_type -> selfhold.shard.v1.State
+	8,  // 94: selfhold.shard.v1.Shard.Unlock:output_type -> selfhold.shard.v1.State
+	8,  // 95: selfhold.shard.v1.Shard.LockVault:output_type -> selfhold.shard.v1.State
+	7,  // 96: selfhold.shard.v1.Shard.ChangePassword:output_type -> selfhold.shard.v1.Empty
+	7,  // 97: selfhold.shard.v1.Shard.CheckPassword:output_type -> selfhold.shard.v1.Empty
+	14, // 98: selfhold.shard.v1.Shard.ExportVault:output_type -> selfhold.shard.v1.VaultFile
+	17, // 99: selfhold.shard.v1.Shard.BackendTypes:output_type -> selfhold.shard.v1.BackendTypesReply
+	25, // 100: selfhold.shard.v1.Shard.AddBackend:output_type -> selfhold.shard.v1.Backend
+	25, // 101: selfhold.shard.v1.Shard.SetBackendEnabled:output_type -> selfhold.shard.v1.Backend
+	25, // 102: selfhold.shard.v1.Shard.RenameBackend:output_type -> selfhold.shard.v1.Backend
+	7,  // 103: selfhold.shard.v1.Shard.RemoveBackend:output_type -> selfhold.shard.v1.Empty
+	22, // 104: selfhold.shard.v1.Shard.Authorize:output_type -> selfhold.shard.v1.AuthorizeReply
+	22, // 105: selfhold.shard.v1.Shard.Reconnect:output_type -> selfhold.shard.v1.AuthorizeReply
+	27, // 106: selfhold.shard.v1.Shard.Status:output_type -> selfhold.shard.v1.StatusReply
+	48, // 107: selfhold.shard.v1.Shard.Logs:output_type -> selfhold.shard.v1.LogsReply
+	7,  // 108: selfhold.shard.v1.Shard.ClearLogs:output_type -> selfhold.shard.v1.Empty
+	8,  // 109: selfhold.shard.v1.Shard.SetMountPoint:output_type -> selfhold.shard.v1.State
+	7,  // 110: selfhold.shard.v1.Shard.Shutdown:output_type -> selfhold.shard.v1.Empty
+	32, // 111: selfhold.shard.v1.Shard.List:output_type -> selfhold.shard.v1.ListReply
+	32, // 112: selfhold.shard.v1.Shard.Search:output_type -> selfhold.shard.v1.ListReply
+	31, // 113: selfhold.shard.v1.Shard.Stat:output_type -> selfhold.shard.v1.Entry
+	7,  // 114: selfhold.shard.v1.Shard.Mkdir:output_type -> selfhold.shard.v1.Empty
+	7,  // 115: selfhold.shard.v1.Shard.Remove:output_type -> selfhold.shard.v1.Empty
+	7,  // 116: selfhold.shard.v1.Shard.Rename:output_type -> selfhold.shard.v1.Empty
+	36, // 117: selfhold.shard.v1.Shard.Upload:output_type -> selfhold.shard.v1.UploadReply
+	7,  // 118: selfhold.shard.v1.Shard.Download:output_type -> selfhold.shard.v1.Empty
+	7,  // 119: selfhold.shard.v1.Shard.Pin:output_type -> selfhold.shard.v1.Empty
+	7,  // 120: selfhold.shard.v1.Shard.Unpin:output_type -> selfhold.shard.v1.Empty
+	38, // 121: selfhold.shard.v1.Shard.LockHolder:output_type -> selfhold.shard.v1.LockInfo
+	39, // 122: selfhold.shard.v1.Shard.Locks:output_type -> selfhold.shard.v1.LocksReply
+	7,  // 123: selfhold.shard.v1.Shard.Sync:output_type -> selfhold.shard.v1.Empty
+	41, // 124: selfhold.shard.v1.Shard.Repair:output_type -> selfhold.shard.v1.RepairReply
+	43, // 125: selfhold.shard.v1.Shard.GC:output_type -> selfhold.shard.v1.GCReply
+	7,  // 126: selfhold.shard.v1.Shard.SetRedundancy:output_type -> selfhold.shard.v1.Empty
+	57, // 127: selfhold.shard.v1.Shard.ListSecrets:output_type -> selfhold.shard.v1.SecretsReply
+	49, // 128: selfhold.shard.v1.Shard.GetSecret:output_type -> selfhold.shard.v1.SecretEntry
+	49, // 129: selfhold.shard.v1.Shard.PutSecret:output_type -> selfhold.shard.v1.SecretEntry
+	7,  // 130: selfhold.shard.v1.Shard.DeleteSecret:output_type -> selfhold.shard.v1.Empty
+	56, // 131: selfhold.shard.v1.Shard.MoveSecrets:output_type -> selfhold.shard.v1.SecretsChangedReply
+	56, // 132: selfhold.shard.v1.Shard.DeleteSecrets:output_type -> selfhold.shard.v1.SecretsChangedReply
+	53, // 133: selfhold.shard.v1.Shard.PutSecretGroup:output_type -> selfhold.shard.v1.SecretGroup
+	7,  // 134: selfhold.shard.v1.Shard.DeleteSecretGroup:output_type -> selfhold.shard.v1.Empty
+	61, // 135: selfhold.shard.v1.Shard.DeriveKey:output_type -> selfhold.shard.v1.DerivedKey
+	60, // 136: selfhold.shard.v1.Shard.InstallKey:output_type -> selfhold.shard.v1.InstallKeyReply
+	63, // 137: selfhold.shard.v1.Shard.TotpCodes:output_type -> selfhold.shard.v1.TotpCodesReply
+	49, // 138: selfhold.shard.v1.Shard.UseRecoveryCode:output_type -> selfhold.shard.v1.SecretEntry
+	66, // 139: selfhold.shard.v1.Shard.CheckTotp:output_type -> selfhold.shard.v1.TotpPreview
+	70, // 140: selfhold.shard.v1.Shard.ReadTotpLinks:output_type -> selfhold.shard.v1.TotpLinksReply
+	73, // 141: selfhold.shard.v1.Shard.ImportSecrets:output_type -> selfhold.shard.v1.SecretImportReply
+	77, // 142: selfhold.shard.v1.Shard.ListApps:output_type -> selfhold.shard.v1.AppsReply
+	7,  // 143: selfhold.shard.v1.Shard.DecidePairing:output_type -> selfhold.shard.v1.Empty
+	7,  // 144: selfhold.shard.v1.Shard.RevokeApp:output_type -> selfhold.shard.v1.Empty
+	7,  // 145: selfhold.shard.v1.Shard.SetAppScopes:output_type -> selfhold.shard.v1.Empty
+	7,  // 146: selfhold.shard.v1.Shard.DeleteAppData:output_type -> selfhold.shard.v1.Empty
+	45, // 147: selfhold.shard.v1.Shard.Watch:output_type -> selfhold.shard.v1.Event
+	91, // [91:148] is the sub-list for method output_type
+	34, // [34:91] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_shard_proto_init() }
@@ -5846,8 +6475,8 @@ func file_shard_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_shard_proto_rawDesc), len(file_shard_proto_rawDesc)),
-			NumEnums:      5,
-			NumMessages:   68,
+			NumEnums:      7,
+			NumMessages:   77,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

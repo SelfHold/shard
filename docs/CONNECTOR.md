@@ -373,6 +373,9 @@ means Shard stopped: fall back to standalone and reconnect later.
   `Hello`), offer to move the app's own servers into the shared list
   (`PutServer` each, then drop the record). A Shard of an older version on
   another device of the vault lists servers as entries it cannot edit.
+- `Login.labels` (§ 12.5) came later still: an older Shard drops them on
+  `PutLogin`. An app that must not lose the information can also keep the
+  value in `extra` under the same key and read `labels` first.
 - v1 only gains fields and methods. Unknown fields must be ignored (protobuf
   does this by default). Unknown enum values should be treated as the
   `*_UNSPECIFIED` value.
@@ -407,6 +410,7 @@ without a URL) are never visible as logins; SSH keys have their own scope
 | `last_used_ms`, `times_used` | this device only (§ 12.4) |
 | `extra` | fields of the app Shard keeps but does not read; at most 16 KiB (keys + values) |
 | `device_name` | device of the last change |
+| `labels` | labels of apps, `"<app id>.<name>"` → value; listed also without `data`, shown and changed by the user in Shard (§ 12.5) |
 
 - Several logins may share a `signon_realm` (several accounts on one site).
 - An entry the user made in Shard with only a URL, username and password
@@ -471,6 +475,39 @@ reapply the user's change and retry with the new revision.
   written to Shard's logs. Shard's UI shows which apps have the scope
   and when each last read passwords, and lets the user take it away.
 
+### 12.5 Labels
+
+An app may sort logins into groups of its own: Enclave writes every login
+of a browser profile with `labels["enclave.profile"] = <profile slot id>`.
+Unlike `extra`, labels are not secret: `ListLogins` returns them without
+`data`, Shard shows them in its password list, filters by them, and the
+user can change them there (move a login to another profile, or give one
+to a login made in Shard).
+
+- **Keys** are `"<app id>.<name>"` of the writing app; values are short ids
+  (1–256 bytes). At most 32 labels per login. An empty value means "no
+  label". `PutLogin` replaces the whole map, like `extra`: keep the other
+  apps' keys.
+- **Names.** Shard shows a label with the names the app gives in its own
+  record **`shard.labels`** (an ordinary record, § 6), JSON:
+
+  ```json
+  {"labels": {"enclave.profile": {"name": "Enclave profile",
+                                  "values": {"a1b2c3d4": "Work", "5e6f7a8b": "Home"}}}}
+  ```
+
+  Only keys of the app itself (`"<app id>."`) count. Shard offers the
+  values listed there when the user picks a label; a value it has no name
+  for is shown as is. Concurrent versions of the record are merged by
+  Shard for display (union of values); the app should still merge them
+  (§ 6.2) when it next writes. Write the record only when a name changes:
+  every write stays in the journals.
+- **A change in Shard** gives the login a new revision, as any edit, so
+  the app sees it through `ListChanges`. When the user changes a label in
+  Shard, an `extra` field with the same key is removed from the login, so
+  an app that kept the same value in `extra` (for an older Shard) cannot
+  read a stale one.
+
 ## 13. SSH keys (scope `ssh_keys`)
 
 An SSH client needs the user's keys: the user picks one of them when
@@ -534,12 +571,13 @@ On Android: `"ListServers"`, `"GetServers"`, `"PutServer"`, `"DeleteServer"`,
 | `id`, `revision` | chosen by Shard; the `base` for `PutServer` / `DeleteServer` |
 | `name` | the entry's title in Shard (empty → the host) |
 | `group` | folder in the server tree, `"a/b"` nests; Shard trims it (`"/a//b/"` → `"a/b"`). It is not the password store's group |
-| `host`, `port` | DNS name or IP (an IPv6 address without brackets); `port` 0 = 22. A port goes in `port`, never in `host` |
-| `user` | login user |
-| `auth` | `PASSWORD` (`password`), `SSH_KEY` (`ssh_key_id`), `AGENT` (the device's ssh-agent) |
+| `protocol` | `SSH` (0, also every server written before the field) or `RDP` |
+| `host`, `port` | DNS name or IP (an IPv6 address without brackets); `port` 0 = the protocol's default (SSH 22, RDP 3389). A port goes in `port`, never in `host` |
+| `user` | login user; RDP: `user`, `DOMAIN\user` or `user@domain` |
+| `auth` | `PASSWORD` (`password`), `SSH_KEY` (`ssh_key_id`), `AGENT` (the device's ssh-agent). RDP: `PASSWORD` or unspecified only |
 | `password` | only with `data` / `GetServers` |
 | `ssh_key_id` | an `SshKey.id` (§ 13) |
-| `host_keys` | trusted host keys, authorized_keys format; repeats dropped, at most 64 |
+| `host_keys` | trusted host keys, authorized_keys format; RDP: trusted TLS certificates, `x509 SHA256:<base64 of the SHA-256 of the DER certificate, no padding>`. Repeats dropped, at most 64 |
 | `jump_server_id` | connect through this server (`""` = direct; not the server itself) |
 | `notes`, `tags` | free text; tags trimmed, repeats dropped, at most 64 |
 | `created_ms`, `modified_ms`, `device_name` | as for logins; `created_ms` of a new server is taken from the app (moving its own list) |
@@ -562,6 +600,9 @@ Rules:
 - **Keys.** An `ssh_key_id` that points to a key the app cannot read (no
   `ssh_keys` scope, key deleted) is not an error: ask the user for another way
   to log in.
+- **Protocols.** An app that speaks only SSH skips servers whose `protocol`
+  is not `SSH` (an older Shard drops the field, so every server it returns is
+  SSH). It never writes such a server, so their fields stay as they are.
 - **Shared trust.** Writing `host_keys` is how apps share trust: a key accepted
   in one app is known to the others.
 - **Limits.** At most 10 000 servers; more → `RESOURCE_EXHAUSTED`.
@@ -890,6 +931,11 @@ message Login {
   // in all (keys + values). Empty without data.
   map<string, bytes> extra = 19;
   string device_name = 20; // device of the last change
+  // Labels of apps on the login: key "<app id>.<name>", value an id the
+  // app names in its record "shard.labels". Shard lists them (also
+  // without data), shows them with those names and lets the user change
+  // them. PutLogin replaces the whole map: keep other apps' keys.
+  map<string, string> labels = 21;
 }
 
 message ListLoginsRequest {
@@ -982,8 +1028,9 @@ message ListSshKeysReply {
 
 // --- servers (scope "servers") -------------------------------------------
 
-// A server: a machine the user reaches over SSH. One list for every app
-// with the scope; an app keeps its own data about a server (databases,
+// A server: a machine the user reaches over SSH or RDP. One list for every
+// app with the scope; an app that speaks only SSH skips the other
+// protocols (and keeps them as they are). An app keeps its own data about a server (databases,
 // folders, ...) in its own records, keyed by the server id, or in extra.
 message Server {
   string id = 1;       // chosen by Shard; "" in PutServer = a new one
@@ -991,8 +1038,8 @@ message Server {
   string name = 3;
   string group = 4;    // folder in the server tree, "" = none; "a/b" nests
   string host = 5;     // DNS name or IP
-  uint32 port = 6;     // 0 = 22
-  string user = 7;
+  uint32 port = 6;     // 0 = the protocol's default (SSH 22, RDP 3389)
+  string user = 7;     // RDP: "user", "DOMAIN\user" or "user@domain"
   enum Auth {
     AUTH_UNSPECIFIED = 0;
     PASSWORD = 1; // password below
@@ -1003,7 +1050,9 @@ message Server {
   string password = 9;    // PASSWORD; empty in ListServers without data
   string ssh_key_id = 10; // SSH_KEY: SshKey.id
   // Trusted host keys, authorized_keys format ("ssh-ed25519 AAAA..."). An
-  // app that trusts a new key on first connect writes it here.
+  // app that trusts a new key on first connect writes it here. RDP: the
+  // server's TLS certificates instead, "x509 SHA256:<base64 of the SHA-256
+  // of the DER certificate, no padding>".
   repeated string host_keys = 11;
   string jump_server_id = 12; // connect through this server ("" = direct)
   string notes = 13;
@@ -1015,6 +1064,11 @@ message Server {
   // "<app id>.<name>"; an app changes only its own keys and keeps the
   // others as they are. At most 16 KiB in all. Empty without data.
   map<string, bytes> extra = 18;
+  enum Protocol {
+    SSH = 0; // also every server written before the field existed
+    RDP = 1; // auth is PASSWORD (or unspecified: ask); no ssh_key_id
+  }
+  Protocol protocol = 19;
 }
 
 message ListServersRequest {

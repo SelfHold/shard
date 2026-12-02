@@ -301,16 +301,7 @@ class HmCheckRow extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 14,
-                  height: 14,
-                  decoration: BoxDecoration(
-                    color: value ? HmColors.accent : HmColors.bg,
-                    borderRadius: BorderRadius.circular(3),
-                    border: Border.all(color: value ? HmColors.accent : HmColors.border),
-                  ),
-                  child: value ? const Icon(Icons.check, size: 11, color: HmColors.onAccent) : null,
-                ),
+                _CheckMark(value),
                 const SizedBox(width: 8),
                 Flexible(child: Text(label, style: HmText.jb(12))),
               ],
@@ -320,6 +311,57 @@ class HmCheckRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _CheckMark extends StatelessWidget {
+  const _CheckMark(this.value);
+
+  final bool? value; // null: some of many
+
+  @override
+  Widget build(BuildContext context) {
+    final filled = value ?? true;
+    return Container(
+      width: 14,
+      height: 14,
+      decoration: BoxDecoration(
+        color: filled ? HmColors.accent : HmColors.bg,
+        borderRadius: BorderRadius.circular(3),
+        border: Border.all(color: filled ? HmColors.accent : HmColors.border),
+      ),
+      child: filled ? Icon(value == null ? Icons.remove : Icons.check, size: 11, color: HmColors.onAccent) : null,
+    );
+  }
+}
+
+/// A bare checkbox for table rows and headers, with a target of [width]
+/// by 44 px. A null [value] means "some of them".
+class HmCheckbox extends StatelessWidget {
+  const HmCheckbox({super.key, required this.label, required this.value, required this.onChanged, this.width = 44});
+
+  final String label; // for screen readers
+  final bool? value;
+  final ValueChanged<bool> onChanged;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: value ?? false,
+    mixed: value == null,
+    label: label,
+    child: MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onChanged(!(value ?? false)),
+        child: SizedBox(
+          width: width,
+          height: 44,
+          child: Center(child: _CheckMark(value)),
+        ),
+      ),
+    ),
+  );
 }
 
 /// One of a few short options, all visible; full width on phones.
@@ -373,14 +415,18 @@ class _Segment extends StatelessWidget {
         },
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: EdgeInsets.symmetric(horizontal: expand ? 4 : 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: active ? HmColors.tint(HmColors.accent, HmColors.resting) : Colors.transparent,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(color: active ? HmColors.tint(HmColors.accent, HmColors.ring) : Colors.transparent),
           ),
-          child: Text(label, style: HmText.button.copyWith(color: active ? HmColors.accent : HmColors.muted)),
+          // One line always: a long label shrinks on narrow phones.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1, style: HmText.button.copyWith(color: active ? HmColors.accent : HmColors.muted)),
+          ),
         ),
       ),
     ),

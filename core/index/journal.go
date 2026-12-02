@@ -777,16 +777,33 @@ func coverage(names []string) int {
 // is on minCopies storages, so with all but minCopies-1 storages reachable
 // the pack is complete. Without cleanup it does nothing (not even a
 // listing) while fewer than min segments were written since the last pack.
+//
+// Writing the pack holds the journal lock, removing segments does not: a
+// slow or throttled storage takes minutes for them, and every change of the
+// vault waits for that lock in Append. It is safe without it: a pack on the
+// storage covers what is removed, and new segments are numbered after it.
 func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, error) {
+	listed, made, err := j.pack(ctx, min, cleanup)
+	if err != nil {
+		return 0, err
+	}
+	j.dropPacked(ctx, listed)
+	return made, nil
+}
+
+// pack is the first half of Compact. It returns the names of this device's
+// journal on each reachable storage (nil: nothing to clean up) and how many
+// packs it made.
+func (j *Journal) pack(ctx context.Context, min int, cleanup bool) (map[string][]string, int, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.seq == 0 {
 		if err := j.findSeq(ctx); err != nil {
-			return 0, err
+			return nil, 0, err
 		}
 	}
 	if !cleanup && j.seq-j.packTo < uint64(min) {
-		return 0, nil // call Pull first so packTo is known
+		return nil, 0, nil // call Pull first so packTo is known
 	}
 	dir := "j/" + j.device
 	listed := map[string][]string{} // store id → own names
@@ -805,7 +822,7 @@ func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, erro
 		}
 	})
 	if len(listed) < len(j.stores)-j.minCopy+1 {
-		return 0, errors.New("journal: too few storages reachable to compact")
+		return nil, 0, errors.New("journal: too few storages reachable to compact")
 	}
 	var packs []seqRange
 	for n := range where {
@@ -841,7 +858,7 @@ func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, erro
 		var ops []Op
 		for i := range loose {
 			if rerrs[i] != nil {
-				return 0, rerrs[i] // never pack over a segment we could not read
+				return nil, 0, rerrs[i] // never pack over a segment we could not read
 			}
 			ops = append(ops, parts[i]...)
 		}
@@ -851,11 +868,11 @@ func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, erro
 		name := packName(j.device, r)
 		plain, err := json.Marshal(ops)
 		if err != nil {
-			return 0, err
+			return nil, 0, err
 		}
 		sealed, err := crypto.Seal(j.key, plain, []byte(name))
 		if err != nil {
-			return 0, err
+			return nil, 0, err
 		}
 		ok := 0
 		backend.Each(j.stores, func(s backend.Store) {
@@ -873,7 +890,7 @@ func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, erro
 			}
 		})
 		if ok < j.minCopy {
-			return 0, fmt.Errorf("journal: pack stored on %d storages, need %d", ok, j.minCopy)
+			return nil, 0, fmt.Errorf("journal: pack stored on %d storages, need %d", ok, j.minCopy)
 		}
 		j.cachePut(name, sealed)
 		j.loaded[name] = true
@@ -881,7 +898,12 @@ func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, erro
 		j.packTo = r.to
 		made = 1
 	}
-	// Drop segments a pack on the same storage covers.
+	return listed, made, nil
+}
+
+// dropPacked removes the listed segments that a pack on the same storage
+// covers. A failed delete is left to the next cleanup.
+func (j *Journal) dropPacked(ctx context.Context, listed map[string][]string) {
 	backend.Each(j.stores, func(s backend.Store) {
 		names := listed[s.ID()]
 		var have []seqRange
@@ -903,5 +925,4 @@ func (j *Journal) Compact(ctx context.Context, min int, cleanup bool) (int, erro
 			}
 		}
 	})
-	return made, nil
 }

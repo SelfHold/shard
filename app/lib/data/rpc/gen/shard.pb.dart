@@ -3795,6 +3795,10 @@ class SecretEntry extends $pb.GeneratedMessage {
     $core.int? totpPeriod,
     $core.Iterable<$core.String>? recoveryCodes,
     SecretServer? server,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? labels,
+    $core.bool? labelsSet,
+    GenerateKey? generate,
+    $core.String? config,
   }) {
     final result = SecretEntry._();
     if (id != null) result.id = id;
@@ -3826,6 +3830,10 @@ class SecretEntry extends $pb.GeneratedMessage {
     if (totpPeriod != null) result.totpPeriod = totpPeriod;
     if (recoveryCodes != null) result.recoveryCodes.addAll(recoveryCodes);
     if (server != null) result.server = server;
+    if (labels != null) result.labels.addEntries(labels);
+    if (labelsSet != null) result.labelsSet = labelsSet;
+    if (generate != null) result.generate = generate;
+    if (config != null) result.config = config;
     return result;
   }
 
@@ -3875,6 +3883,15 @@ class SecretEntry extends $pb.GeneratedMessage {
     ..pPS(29, _omitFieldNames ? '' : 'recoveryCodes')
     ..aOM<SecretServer>(30, _omitFieldNames ? '' : 'server',
         subBuilder: SecretServer.$_createMessage)
+    ..m<$core.String, $core.String>(31, _omitFieldNames ? '' : 'labels',
+        entryClassName: 'SecretEntry.LabelsEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('selfhold.shard.v1'))
+    ..aOB(32, _omitFieldNames ? '' : 'labelsSet')
+    ..aOM<GenerateKey>(33, _omitFieldNames ? '' : 'generate',
+        subBuilder: GenerateKey.$_createMessage)
+    ..aOS(34, _omitFieldNames ? '' : 'config')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4164,6 +4181,222 @@ class SecretEntry extends $pb.GeneratedMessage {
   void clearServer() => $_clearField(30);
   @$pb.TagNumber(30)
   SecretServer ensureServer() => $_ensure(28);
+
+  /// Labels connected apps put on a login ("enclave.profile" → "a1b2c3d4");
+  /// names in SecretsReply.label_kinds. Listed.
+  @$pb.TagNumber(31)
+  $pb.PbMap<$core.String, $core.String> get labels => $_getMap(29);
+
+  /// PutSecret: true replaces the labels with `labels` (empty = none);
+  /// false keeps the stored ones.
+  @$pb.TagNumber(32)
+  $core.bool get labelsSet => $_getBF(30);
+  @$pb.TagNumber(32)
+  set labelsSet($core.bool value) => $_setBool(30, value);
+  @$pb.TagNumber(32)
+  $core.bool hasLabelsSet() => $_has(30);
+  @$pb.TagNumber(32)
+  void clearLabelsSet() => $_clearField(32);
+
+  /// PutSecret of a new SSH, GPG or WEB3 entry: the core makes the private
+  /// key (private_key stays empty) and never sends it back here. With a
+  /// passphrase an SSH or GPG key is encrypted with it.
+  @$pb.TagNumber(33)
+  GenerateKey get generate => $_getN(31);
+  @$pb.TagNumber(33)
+  set generate(GenerateKey value) => $_setField(33, value);
+  @$pb.TagNumber(33)
+  $core.bool hasGenerate() => $_has(31);
+  @$pb.TagNumber(33)
+  void clearGenerate() => $_clearField(33);
+  @$pb.TagNumber(33)
+  GenerateKey ensureGenerate() => $_ensure(31);
+
+  @$pb.TagNumber(34)
+  $core.String get config => $_getSZ(32);
+  @$pb.TagNumber(34)
+  set config($core.String value) => $_setString(32, value);
+  @$pb.TagNumber(34)
+  $core.bool hasConfig() => $_has(32);
+  @$pb.TagNumber(34)
+  void clearConfig() => $_clearField(34);
+}
+
+class GenerateKey extends $pb.GeneratedMessage {
+  factory GenerateKey({
+    KeyAlgorithm? algorithm,
+    $core.String? name,
+    $core.String? email,
+  }) {
+    final result = GenerateKey._();
+    if (algorithm != null) result.algorithm = algorithm;
+    if (name != null) result.name = name;
+    if (email != null) result.email = email;
+    return result;
+  }
+
+  GenerateKey._();
+
+  factory GenerateKey.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GenerateKey()..mergeFromBuffer(data, registry);
+  factory GenerateKey.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GenerateKey()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GenerateKey',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: GenerateKey.$_createMessage)
+    ..aE<KeyAlgorithm>(1, _omitFieldNames ? '' : 'algorithm',
+        enumValues: KeyAlgorithm.values)
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'email')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GenerateKey clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GenerateKey copyWith(void Function(GenerateKey) updates) =>
+      super.copyWith((message) => updates(message as GenerateKey))
+          as GenerateKey;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GenerateKey() / GenerateKey.new instead')
+  static GenerateKey create() => GenerateKey._();
+  static $pb.GeneratedMessage $_createMessage() => GenerateKey._();
+  @$core.override
+  GenerateKey createEmptyInstance() => GenerateKey._();
+  @$core.pragma('dart2js:noInline')
+  static GenerateKey getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GenerateKey>(
+          GenerateKey.$_createMessage);
+  static GenerateKey? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  KeyAlgorithm get algorithm => $_getN(0);
+  @$pb.TagNumber(1)
+  set algorithm(KeyAlgorithm value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasAlgorithm() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearAlgorithm() => $_clearField(1);
+
+  /// GPG user id; one of them is needed.
+  @$pb.TagNumber(2)
+  $core.String get name => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set name($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearName() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get email => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set email($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasEmail() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearEmail() => $_clearField(3);
+}
+
+/// A label key apps put on logins, with the names its app gave it.
+class SecretLabelKind extends $pb.GeneratedMessage {
+  factory SecretLabelKind({
+    $core.String? key,
+    $core.String? app,
+    $core.String? name,
+    $core.Iterable<$core.MapEntry<$core.String, $core.String>>? values,
+  }) {
+    final result = SecretLabelKind._();
+    if (key != null) result.key = key;
+    if (app != null) result.app = app;
+    if (name != null) result.name = name;
+    if (values != null) result.values.addEntries(values);
+    return result;
+  }
+
+  SecretLabelKind._();
+
+  factory SecretLabelKind.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SecretLabelKind()..mergeFromBuffer(data, registry);
+  factory SecretLabelKind.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SecretLabelKind()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SecretLabelKind',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: SecretLabelKind.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'key')
+    ..aOS(2, _omitFieldNames ? '' : 'app')
+    ..aOS(3, _omitFieldNames ? '' : 'name')
+    ..m<$core.String, $core.String>(4, _omitFieldNames ? '' : 'values',
+        entryClassName: 'SecretLabelKind.ValuesEntry',
+        keyFieldType: $pb.PbFieldType.OS,
+        valueFieldType: $pb.PbFieldType.OS,
+        packageName: const $pb.PackageName('selfhold.shard.v1'))
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SecretLabelKind clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SecretLabelKind copyWith(void Function(SecretLabelKind) updates) =>
+      super.copyWith((message) => updates(message as SecretLabelKind))
+          as SecretLabelKind;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SecretLabelKind() / SecretLabelKind.new instead')
+  static SecretLabelKind create() => SecretLabelKind._();
+  static $pb.GeneratedMessage $_createMessage() => SecretLabelKind._();
+  @$core.override
+  SecretLabelKind createEmptyInstance() => SecretLabelKind._();
+  @$core.pragma('dart2js:noInline')
+  static SecretLabelKind getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SecretLabelKind>(
+          SecretLabelKind.$_createMessage);
+  static SecretLabelKind? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get key => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set key($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasKey() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearKey() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get app => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set app($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasApp() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearApp() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get name => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set name($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasName() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearName() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $pb.PbMap<$core.String, $core.String> get values => $_getMap(3);
 }
 
 class SecretServer extends $pb.GeneratedMessage {
@@ -4175,6 +4408,7 @@ class SecretServer extends $pb.GeneratedMessage {
     $core.String? jumpServerId,
     $core.Iterable<$core.String>? tags,
     $core.Iterable<$core.String>? extraKeys,
+    ServerProtocol? protocol,
   }) {
     final result = SecretServer._();
     if (folder != null) result.folder = folder;
@@ -4184,6 +4418,7 @@ class SecretServer extends $pb.GeneratedMessage {
     if (jumpServerId != null) result.jumpServerId = jumpServerId;
     if (tags != null) result.tags.addAll(tags);
     if (extraKeys != null) result.extraKeys.addAll(extraKeys);
+    if (protocol != null) result.protocol = protocol;
     return result;
   }
 
@@ -4209,6 +4444,8 @@ class SecretServer extends $pb.GeneratedMessage {
     ..aOS(5, _omitFieldNames ? '' : 'jumpServerId')
     ..pPS(6, _omitFieldNames ? '' : 'tags')
     ..pPS(7, _omitFieldNames ? '' : 'extraKeys')
+    ..aE<ServerProtocol>(8, _omitFieldNames ? '' : 'protocol',
+        enumValues: ServerProtocol.values)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4260,6 +4497,8 @@ class SecretServer extends $pb.GeneratedMessage {
   @$pb.TagNumber(3)
   void clearSshKeyId() => $_clearField(3);
 
+  /// Trusted host keys, authorized_keys format; RDP: certificate
+  /// fingerprints, "x509 SHA256:...".
   @$pb.TagNumber(4)
   $pb.PbList<$core.String> get hostKeys => $_getList(3);
 
@@ -4279,6 +4518,15 @@ class SecretServer extends $pb.GeneratedMessage {
   /// names, for display; the values stay with the entry.
   @$pb.TagNumber(7)
   $pb.PbList<$core.String> get extraKeys => $_getList(6);
+
+  @$pb.TagNumber(8)
+  ServerProtocol get protocol => $_getN(7);
+  @$pb.TagNumber(8)
+  set protocol(ServerProtocol value) => $_setField(8, value);
+  @$pb.TagNumber(8)
+  $core.bool hasProtocol() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearProtocol() => $_clearField(8);
 }
 
 class SecretGroup extends $pb.GeneratedMessage {
@@ -4376,16 +4624,194 @@ class SecretGroup extends $pb.GeneratedMessage {
   void clearConflictOf() => $_clearField(4);
 }
 
+class MoveSecretsRequest extends $pb.GeneratedMessage {
+  factory MoveSecretsRequest({
+    $core.Iterable<$core.String>? ids,
+    $core.String? groupId,
+  }) {
+    final result = MoveSecretsRequest._();
+    if (ids != null) result.ids.addAll(ids);
+    if (groupId != null) result.groupId = groupId;
+    return result;
+  }
+
+  MoveSecretsRequest._();
+
+  factory MoveSecretsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MoveSecretsRequest()..mergeFromBuffer(data, registry);
+  factory MoveSecretsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MoveSecretsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MoveSecretsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: MoveSecretsRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'ids')
+    ..aOS(2, _omitFieldNames ? '' : 'groupId')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MoveSecretsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MoveSecretsRequest copyWith(void Function(MoveSecretsRequest) updates) =>
+      super.copyWith((message) => updates(message as MoveSecretsRequest))
+          as MoveSecretsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use MoveSecretsRequest() / MoveSecretsRequest.new instead')
+  static MoveSecretsRequest create() => MoveSecretsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MoveSecretsRequest._();
+  @$core.override
+  MoveSecretsRequest createEmptyInstance() => MoveSecretsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MoveSecretsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MoveSecretsRequest>(
+          MoveSecretsRequest.$_createMessage);
+  static MoveSecretsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get ids => $_getList(0);
+
+  @$pb.TagNumber(2)
+  $core.String get groupId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set groupId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasGroupId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearGroupId() => $_clearField(2);
+}
+
+class DeleteSecretsRequest extends $pb.GeneratedMessage {
+  factory DeleteSecretsRequest({
+    $core.Iterable<$core.String>? ids,
+  }) {
+    final result = DeleteSecretsRequest._();
+    if (ids != null) result.ids.addAll(ids);
+    return result;
+  }
+
+  DeleteSecretsRequest._();
+
+  factory DeleteSecretsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteSecretsRequest()..mergeFromBuffer(data, registry);
+  factory DeleteSecretsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      DeleteSecretsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'DeleteSecretsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: DeleteSecretsRequest.$_createMessage)
+    ..pPS(1, _omitFieldNames ? '' : 'ids')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteSecretsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  DeleteSecretsRequest copyWith(void Function(DeleteSecretsRequest) updates) =>
+      super.copyWith((message) => updates(message as DeleteSecretsRequest))
+          as DeleteSecretsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use DeleteSecretsRequest() / DeleteSecretsRequest.new instead')
+  static DeleteSecretsRequest create() => DeleteSecretsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => DeleteSecretsRequest._();
+  @$core.override
+  DeleteSecretsRequest createEmptyInstance() => DeleteSecretsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static DeleteSecretsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<DeleteSecretsRequest>(
+          DeleteSecretsRequest.$_createMessage);
+  static DeleteSecretsRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<$core.String> get ids => $_getList(0);
+}
+
+class SecretsChangedReply extends $pb.GeneratedMessage {
+  factory SecretsChangedReply({
+    $core.int? changed,
+  }) {
+    final result = SecretsChangedReply._();
+    if (changed != null) result.changed = changed;
+    return result;
+  }
+
+  SecretsChangedReply._();
+
+  factory SecretsChangedReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SecretsChangedReply()..mergeFromBuffer(data, registry);
+  factory SecretsChangedReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SecretsChangedReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SecretsChangedReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: SecretsChangedReply.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'changed')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SecretsChangedReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SecretsChangedReply copyWith(void Function(SecretsChangedReply) updates) =>
+      super.copyWith((message) => updates(message as SecretsChangedReply))
+          as SecretsChangedReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use SecretsChangedReply() / SecretsChangedReply.new instead')
+  static SecretsChangedReply create() => SecretsChangedReply._();
+  static $pb.GeneratedMessage $_createMessage() => SecretsChangedReply._();
+  @$core.override
+  SecretsChangedReply createEmptyInstance() => SecretsChangedReply._();
+  @$core.pragma('dart2js:noInline')
+  static SecretsChangedReply getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SecretsChangedReply>(
+          SecretsChangedReply.$_createMessage);
+  static SecretsChangedReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.int get changed => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set changed($core.int value) => $_setSignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasChanged() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearChanged() => $_clearField(1);
+}
+
 class SecretsReply extends $pb.GeneratedMessage {
   factory SecretsReply({
     $core.Iterable<SecretGroup>? groups,
     $core.Iterable<SecretEntry>? entries,
     $core.int? broken,
+    $core.Iterable<SecretLabelKind>? labelKinds,
   }) {
     final result = SecretsReply._();
     if (groups != null) result.groups.addAll(groups);
     if (entries != null) result.entries.addAll(entries);
     if (broken != null) result.broken = broken;
+    if (labelKinds != null) result.labelKinds.addAll(labelKinds);
     return result;
   }
 
@@ -4408,6 +4834,8 @@ class SecretsReply extends $pb.GeneratedMessage {
     ..pPM<SecretEntry>(2, _omitFieldNames ? '' : 'entries',
         subBuilder: SecretEntry.$_createMessage)
     ..aI(3, _omitFieldNames ? '' : 'broken')
+    ..pPM<SecretLabelKind>(4, _omitFieldNames ? '' : 'labelKinds',
+        subBuilder: SecretLabelKind.$_createMessage)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4446,6 +4874,10 @@ class SecretsReply extends $pb.GeneratedMessage {
   $core.bool hasBroken() => $_has(2);
   @$pb.TagNumber(3)
   void clearBroken() => $_clearField(3);
+
+  /// Every label key an app named (record "shard.labels"), by key.
+  @$pb.TagNumber(4)
+  $pb.PbList<SecretLabelKind> get labelKinds => $_getList(3);
 }
 
 class DeriveKeyRequest extends $pb.GeneratedMessage {
@@ -4455,6 +4887,7 @@ class DeriveKeyRequest extends $pb.GeneratedMessage {
     $core.String? privateKey,
     $core.String? passphrase,
     $core.String? comment,
+    $core.String? config,
   }) {
     final result = DeriveKeyRequest._();
     if (kind != null) result.kind = kind;
@@ -4462,6 +4895,7 @@ class DeriveKeyRequest extends $pb.GeneratedMessage {
     if (privateKey != null) result.privateKey = privateKey;
     if (passphrase != null) result.passphrase = passphrase;
     if (comment != null) result.comment = comment;
+    if (config != null) result.config = config;
     return result;
   }
 
@@ -4486,6 +4920,7 @@ class DeriveKeyRequest extends $pb.GeneratedMessage {
     ..aOS(3, _omitFieldNames ? '' : 'privateKey')
     ..aOS(4, _omitFieldNames ? '' : 'passphrase')
     ..aOS(5, _omitFieldNames ? '' : 'comment')
+    ..aOS(6, _omitFieldNames ? '' : 'config')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4554,6 +4989,155 @@ class DeriveKeyRequest extends $pb.GeneratedMessage {
   $core.bool hasComment() => $_has(4);
   @$pb.TagNumber(5)
   void clearComment() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.String get config => $_getSZ(5);
+  @$pb.TagNumber(6)
+  set config($core.String value) => $_setString(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasConfig() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearConfig() => $_clearField(6);
+}
+
+class InstallKeyRequest extends $pb.GeneratedMessage {
+  factory InstallKeyRequest({
+    $core.String? id,
+    $core.String? fileName,
+  }) {
+    final result = InstallKeyRequest._();
+    if (id != null) result.id = id;
+    if (fileName != null) result.fileName = fileName;
+    return result;
+  }
+
+  InstallKeyRequest._();
+
+  factory InstallKeyRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InstallKeyRequest()..mergeFromBuffer(data, registry);
+  factory InstallKeyRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InstallKeyRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InstallKeyRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: InstallKeyRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'fileName')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallKeyRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallKeyRequest copyWith(void Function(InstallKeyRequest) updates) =>
+      super.copyWith((message) => updates(message as InstallKeyRequest))
+          as InstallKeyRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use InstallKeyRequest() / InstallKeyRequest.new instead')
+  static InstallKeyRequest create() => InstallKeyRequest._();
+  static $pb.GeneratedMessage $_createMessage() => InstallKeyRequest._();
+  @$core.override
+  InstallKeyRequest createEmptyInstance() => InstallKeyRequest._();
+  @$core.pragma('dart2js:noInline')
+  static InstallKeyRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<InstallKeyRequest>(
+          InstallKeyRequest.$_createMessage);
+  static InstallKeyRequest? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.String get fileName => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set fileName($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFileName() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFileName() => $_clearField(2);
+}
+
+class InstallKeyReply extends $pb.GeneratedMessage {
+  factory InstallKeyReply({
+    $core.String? where,
+    $core.bool? already,
+  }) {
+    final result = InstallKeyReply._();
+    if (where != null) result.where = where;
+    if (already != null) result.already = already;
+    return result;
+  }
+
+  InstallKeyReply._();
+
+  factory InstallKeyReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InstallKeyReply()..mergeFromBuffer(data, registry);
+  factory InstallKeyReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      InstallKeyReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'InstallKeyReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: InstallKeyReply.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'where')
+    ..aOB(2, _omitFieldNames ? '' : 'already')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallKeyReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  InstallKeyReply copyWith(void Function(InstallKeyReply) updates) =>
+      super.copyWith((message) => updates(message as InstallKeyReply))
+          as InstallKeyReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use InstallKeyReply() / InstallKeyReply.new instead')
+  static InstallKeyReply create() => InstallKeyReply._();
+  static $pb.GeneratedMessage $_createMessage() => InstallKeyReply._();
+  @$core.override
+  InstallKeyReply createEmptyInstance() => InstallKeyReply._();
+  @$core.pragma('dart2js:noInline')
+  static InstallKeyReply getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<InstallKeyReply>(
+          InstallKeyReply.$_createMessage);
+  static InstallKeyReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get where => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set where($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasWhere() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearWhere() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  $core.bool get already => $_getBF(1);
+  @$pb.TagNumber(2)
+  set already($core.bool value) => $_setBool(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasAlready() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearAlready() => $_clearField(2);
 }
 
 class DerivedKey extends $pb.GeneratedMessage {
@@ -4562,12 +5146,14 @@ class DerivedKey extends $pb.GeneratedMessage {
     $core.String? publicKey,
     $core.String? fingerprint,
     $core.String? address,
+    $core.String? userId,
   }) {
     final result = DerivedKey._();
     if (keyType != null) result.keyType = keyType;
     if (publicKey != null) result.publicKey = publicKey;
     if (fingerprint != null) result.fingerprint = fingerprint;
     if (address != null) result.address = address;
+    if (userId != null) result.userId = userId;
     return result;
   }
 
@@ -4589,6 +5175,7 @@ class DerivedKey extends $pb.GeneratedMessage {
     ..aOS(2, _omitFieldNames ? '' : 'publicKey')
     ..aOS(3, _omitFieldNames ? '' : 'fingerprint')
     ..aOS(4, _omitFieldNames ? '' : 'address')
+    ..aOS(5, _omitFieldNames ? '' : 'userId')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4646,6 +5233,15 @@ class DerivedKey extends $pb.GeneratedMessage {
   $core.bool hasAddress() => $_has(3);
   @$pb.TagNumber(4)
   void clearAddress() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get userId => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set userId($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasUserId() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearUserId() => $_clearField(5);
 }
 
 class TotpCode extends $pb.GeneratedMessage {

@@ -16,8 +16,14 @@ import (
 // provider that accepts connections and then stays silent).
 type stuckStore struct{ *backend.MemStore }
 
-func (s stuckStore) Get(ctx context.Context, _ string) ([]byte, error) { <-ctx.Done(); return nil, ctx.Err() }
-func (s stuckStore) Put(ctx context.Context, _ string, _ []byte) error  { <-ctx.Done(); return ctx.Err() }
+func (s stuckStore) Get(ctx context.Context, _ string) ([]byte, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+func (s stuckStore) Put(ctx context.Context, _ string, _ []byte) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
 func (s stuckStore) List(ctx context.Context, _ string) ([]string, error) {
 	<-ctx.Done()
 	return nil, ctx.Err()

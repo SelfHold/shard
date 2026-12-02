@@ -1,4 +1,5 @@
-// Package secrets is the password safe: passwords, SSH keys, web3 keys
+// Package secrets is the password safe: passwords, SSH, GPG and web3 keys,
+// VPN configurations
 // and two-factor (TOTP) logins with their recovery codes, sorted into
 // groups.
 //
@@ -17,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -30,6 +32,7 @@ type Kind string
 const (
 	KindPassword Kind = "password"
 	KindSSH      Kind = "ssh"
+	KindGPG      Kind = "gpg"
 	KindWeb3     Kind = "web3"
 	KindTOTP     Kind = "totp" // two-factor codes and recovery codes
 	// KindNeverSave is a site a browser must not offer to save a password
@@ -40,6 +43,10 @@ const (
 	// "servers"): URL is host[:port], Username the login user, Password
 	// the SSH password; the rest is in Meta.Server.
 	KindServer Kind = "server"
+	// KindVPN is a VPN client configuration (Data.Config). KeyType is its
+	// type and URL the server it connects to, both read from it; Username
+	// and Password are the VPN login, if it needs one.
+	KindVPN Kind = "vpn"
 )
 
 // LoginMeta is what a browser keeps of a website login besides the
@@ -61,13 +68,13 @@ type Meta struct {
 	Group    string `json:"group,omitempty"` // group id; unknown = no group
 	Username string `json:"username,omitempty"`
 	URL      string `json:"url,omitempty"`
-	// Derived from the private key when it is saved (SSH, web3).
+	// Derived from the private key when it is saved (SSH, GPG, web3).
 	KeyType     string  `json:"key_type,omitempty"` // ssh-ed25519, secp256k1, ...
 	PublicKey   string  `json:"public_key,omitempty"`
-	Fingerprint string  `json:"fingerprint,omitempty"` // SSH SHA256
+	Fingerprint string  `json:"fingerprint,omitempty"` // SSH SHA256, GPG hex
 	Address     string  `json:"address,omitempty"`     // web3
 	Network     Network `json:"network,omitempty"`     // web3
-	Comment     string  `json:"comment,omitempty"`     // SSH public key comment
+	Comment     string  `json:"comment,omitempty"`     // SSH public key comment; GPG user id, VPN label (derived)
 	// How many recovery codes are left (TOTP), so a list can warn when
 	// they run out without opening Data.
 	RecoveryLeft int       `json:"recovery_left,omitempty"`
@@ -77,14 +84,22 @@ type Meta struct {
 	PasswordChangedMs int64       `json:"password_changed_ms,omitempty"`
 	Login             *LoginMeta  `json:"login,omitempty"`
 	Server            *ServerMeta `json:"server,omitempty"` // KindServer
+	// Labels connected apps put on a login or server: key "<app id>.<name>",
+	// value an id the app names in its "shard.labels" record (Connector
+	// API). Shown in lists and changed by the user; at most MaxLabels.
+	Labels map[string]string `json:"labels,omitempty"`
 }
+
+// MaxLabels is how many labels one entry may carry.
+const MaxLabels = 32
 
 // Data is the secret part, opened only on demand.
 type Data struct {
 	Password   string `json:"password,omitempty"`
 	Notes      string `json:"notes,omitempty"`
 	PrivateKey string `json:"private_key,omitempty"`
-	Passphrase string `json:"passphrase,omitempty"` // of an encrypted SSH key
+	Passphrase string `json:"passphrase,omitempty"` // of an encrypted SSH or GPG key
+	Config     string `json:"config,omitempty"`     // KindVPN: the file's text or the vpn:// key
 	TOTP       *TOTP  `json:"totp,omitempty"`
 	// Recovery codes not used yet; a used one is removed (UseRecoveryCode).
 	RecoveryCodes []string `json:"recovery_codes,omitempty"`
@@ -247,8 +262,15 @@ func Prepare(m *Meta, d *Data) error {
 	}
 	if m.Kind != KindPassword && m.Kind != KindServer {
 		d.Extra = nil
+		m.Labels = nil
+	}
+	if m.Kind != KindVPN {
+		d.Config = ""
 	}
 	if err := checkLogin(m.Login, d.Extra); err != nil {
+		return err
+	}
+	if err := checkLabels(m); err != nil {
 		return err
 	}
 	m.Title = strings.TrimSpace(m.Title)
@@ -258,7 +280,7 @@ func Prepare(m *Meta, d *Data) error {
 	if len(m.Title) > maxTitle {
 		return invalid("title is too long")
 	}
-	for _, s := range []string{m.Username, m.URL, m.Comment, d.Password, d.Notes, d.PrivateKey, d.Passphrase} {
+	for _, s := range []string{m.Username, m.URL, m.Comment, d.Password, d.Notes, d.PrivateKey, d.Passphrase, d.Config} {
 		if len(s) > maxText {
 			return invalid("a field is too long")
 		}
@@ -274,6 +296,21 @@ func Prepare(m *Meta, d *Data) error {
 			return err
 		}
 		m.KeyType, m.PublicKey, m.Fingerprint = pub.Type, pub.AuthorizedKey, pub.Fingerprint
+	case KindGPG:
+		m.Network = ""
+		pub, err := GPGPublic(d.PrivateKey, d.Passphrase)
+		if err != nil {
+			return err
+		}
+		m.KeyType, m.PublicKey, m.Fingerprint, m.Comment = pub.Type, pub.PublicKey, pub.Fingerprint, pub.UserID
+	case KindVPN:
+		m.Network = ""
+		d.PrivateKey, d.Passphrase = "", ""
+		v, err := ParseVPN(d.Config)
+		if err != nil {
+			return err
+		}
+		m.KeyType, m.URL, m.Comment, d.Config = v.Type, v.Remote, v.Label, v.Text
 	case KindWeb3:
 		if m.Network == "" {
 			m.Network = NetworkEVM
@@ -311,6 +348,31 @@ func checkLogin(l *LoginMeta, extra map[string][]byte) error {
 }
 
 const maxURL = 4 << 10
+
+// checkLabels drops labels without a value and checks the rest.
+func checkLabels(m *Meta) error {
+	m.Labels = maps.Clone(m.Labels) // never the caller's map
+	for k, v := range m.Labels {
+		if v == "" {
+			delete(m.Labels, k)
+			continue
+		}
+		app, name, ok := strings.Cut(k, ".")
+		if !ok || app == "" || name == "" || len(k) > 256 {
+			return invalid(`a label needs a name "<app id>.<name>" of at most 256 bytes`)
+		}
+		if len(v) > 256 {
+			return invalid("a label value is longer than 256 bytes")
+		}
+	}
+	if len(m.Labels) > MaxLabels {
+		return invalidf("at most %d labels", MaxLabels)
+	}
+	if len(m.Labels) == 0 {
+		m.Labels = nil
+	}
+	return nil
+}
 
 func prepareTOTP(m *Meta, d *Data) error {
 	if d.TOTP == nil {

@@ -13,14 +13,17 @@ import '../../data/rpc/core_client.dart';
 import '../../data/rpc/gen/shard.pbgrpc.dart' as pb;
 import '../common/hm.dart';
 import '../core/core_cubit.dart';
+import 'key_install.dart';
 import 'password_import.dart';
 import 'secret_card.dart';
 import 'secret_editor.dart';
 import 'secret_util.dart';
 import 'totp.dart';
 import 'totp_import.dart';
+import 'vpn_file.dart';
 
 /// Group filter: every entry, or the entries without a (known) group.
+/// The label filter uses the same two, or "key\nvalue".
 const _all = '*all';
 const _none = '*none';
 
@@ -36,15 +39,24 @@ class SecretsScreen extends StatefulWidget {
 class _SecretsScreenState extends State<SecretsScreen> {
   List<pb.SecretGroup> _groups = [];
   List<pb.SecretEntry> _entries = [];
+  SecretLabels _labels = SecretLabels.empty;
+  String _label = _all;
   int _broken = 0;
   bool _loading = true;
   String? _error;
   String _group = _all;
-  bool _totp = false; // the 2FA list instead of passwords and keys
+  SafeTab _tab = SafeTab.passwords;
+  final _picked = <String>{}; // ids ticked in the list
+  bool _bulkBusy = false;
   TotpCodes? _codes; // while the 2FA list is shown
   final _query = TextEditingController();
 
   late final CoreCubit _core;
+
+  bool get _totp => _tab == SafeTab.totp;
+
+  /// Apps label passwords and servers only.
+  bool get _labelled => _tab == SafeTab.passwords || _tab == SafeTab.servers;
 
   @override
   void initState() {
@@ -60,10 +72,11 @@ class _SecretsScreenState extends State<SecretsScreen> {
     super.dispose();
   }
 
-  void _setMode(bool totp) {
+  void _setTab(SafeTab tab) {
     setState(() {
-      _totp = totp;
-      if (totp) {
+      _tab = tab;
+      _picked.clear();
+      if (_totp) {
         _codes ??= TotpCodes(_core.api);
       } else {
         _codes?.dispose();
@@ -72,8 +85,8 @@ class _SecretsScreenState extends State<SecretsScreen> {
     });
   }
 
-  /// Entries of the list shown: 2FA ones, or the others.
-  List<pb.SecretEntry> get _listed => _entries.where((e) => (e.kind == pb.SecretKind.SECRET_TOTP) == _totp).toList();
+  /// Entries of the tab shown.
+  List<pb.SecretEntry> get _listed => _entries.where((e) => SafeTab.of(e.kind) == _tab).toList();
 
   Future<void> _load({bool quiet = false}) async {
     if (!quiet) setState(() => _loading = true);
@@ -83,6 +96,8 @@ class _SecretsScreenState extends State<SecretsScreen> {
       setState(() {
         _groups = r.groups;
         _entries = r.entries;
+        _picked.retainAll({for (final e in r.entries) e.id});
+        _labels = SecretLabels(r.labelKinds);
         _broken = r.broken;
         _error = null;
         _loading = false;
@@ -109,10 +124,52 @@ class _SecretsScreenState extends State<SecretsScreen> {
         _none => !known.containsKey(e.groupId),
         _ => e.groupId == _group,
       };
-      if (!inGroup) return false;
+      if (!inGroup || !_labelMatches(e)) return false;
       if (q.isEmpty) return true;
-      return [e.title, e.username, e.url, e.address, e.comment, e.server.folder, ...e.server.tags].any((s) => s.toLowerCase().contains(q));
+      return [
+        e.title,
+        e.username,
+        e.url,
+        e.address,
+        e.comment,
+        e.fingerprint,
+        e.server.folder,
+        ...e.server.tags,
+        for (final l in e.labels.entries) _labels.valueName(l.key, l.value),
+      ].any((s) => s.toLowerCase().contains(q));
     }).toList();
+  }
+
+  bool _labelMatches(pb.SecretEntry e) {
+    if (!_labelled || _label == _all) return true;
+    if (_label == _none) return e.labels.isEmpty;
+    final i = _label.indexOf('\n');
+    return e.labels[_label.substring(0, i)] == _label.substring(i + 1);
+  }
+
+  /// The label filter: every label an app named or an entry carries.
+  /// Null when there are none.
+  Widget? _labelFilter() {
+    if (!_labelled) return null;
+    final listed = _listed;
+    final options = <String, String>{};
+    for (final key in _labels.keys(listed)) {
+      final values = {..._labels.values(key).keys, for (final e in listed) ?e.labels[key]};
+      for (final v in values) {
+        options['$key\n$v'] = _labels.describe(key, v);
+      }
+    }
+    if (options.isEmpty) return null;
+    return SizedBox(
+      width: 240,
+      child: HmSelect<String>(
+        label: tr('Label', 'Метка'),
+        showLabel: false,
+        options: {_all: tr('All labels', 'Все метки'), _none: tr('No label', 'Без метки'), ...options},
+        value: options.containsKey(_label) || _label == _none ? _label : _all,
+        onChanged: (v) => setState(() => _label = v),
+      ),
+    );
   }
 
   int _count(String group) {
@@ -131,8 +188,9 @@ class _SecretsScreenState extends State<SecretsScreen> {
       context,
       groups: _groups,
       entries: _entries,
+      labels: _labels,
       initialGroup: group,
-      kinds: _totp ? const [pb.SecretKind.SECRET_TOTP] : passwordKinds,
+      kinds: _tab.kinds,
     );
     if (saved != null) await _load(quiet: true);
   }
@@ -149,8 +207,65 @@ class _SecretsScreenState extends State<SecretsScreen> {
   bool get _readOnly => !(_core.state.state?.ready ?? false);
 
   Future<void> _open(pb.SecretEntry e) async {
-    await showSecretCard(context, entry: e, groups: _groups, entries: _entries, readOnly: _readOnly);
+    await showSecretCard(context, entry: e, groups: _groups, entries: _entries, labels: _labels, readOnly: _readOnly);
     if (mounted) await _load(quiet: true);
+  }
+
+  /// Only what the filters show is worked on: an entry hidden by the
+  /// search is never moved or deleted unseen.
+  Future<void> _movePicked(BuildContext anchor, List<pb.SecretEntry> picked) async {
+    final group = await pickOption<String>(
+      anchor,
+      title: tr('Move to group', 'Перенести в группу'),
+      options: {'': tr('No group', 'Без группы'), for (final g in _groups) g.id: g.name},
+    );
+    if (group == null || !mounted) return;
+    await _bulk(
+      picked,
+      () => _core.api.moveSecrets(pb.MoveSecretsRequest(ids: picked.map((e) => e.id), groupId: group)),
+      done: (n) => tr('Moved: $n', 'Перенесено: $n'),
+      failed: tr('Could not move', 'Не удалось перенести'),
+    );
+  }
+
+  Future<void> _deletePicked(List<pb.SecretEntry> picked) async {
+    const listed = 5;
+    final more = picked.length - listed;
+    final names = [for (final e in picked.take(listed)) '• ${e.title}', if (more > 0) tr('and $more more', 'и ещё $more')].join('\n');
+    final ok = await confirm(
+      context,
+      title: tr('Delete selected entries (${picked.length})?', 'Удалить выбранные записи (${picked.length})?'),
+      message: tr('They will be deleted on all devices:\n$names', 'Они будут удалены на всех устройствах:\n$names'),
+      action: tr('Delete', 'Удалить'),
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    await _bulk(
+      picked,
+      () => _core.api.deleteSecrets(pb.DeleteSecretsRequest(ids: picked.map((e) => e.id))),
+      done: (n) => tr('Deleted: $n', 'Удалено: $n'),
+      failed: tr('Could not delete', 'Не удалось удалить'),
+    );
+  }
+
+  Future<void> _bulk(
+    List<pb.SecretEntry> picked,
+    Future<pb.SecretsChangedReply> Function() run, {
+    required String Function(int) done,
+    required String failed,
+  }) async {
+    setState(() => _bulkBusy = true);
+    try {
+      final r = await run();
+      Toasts.success(done(r.changed));
+      if (!mounted) return;
+      _picked.removeAll(picked.map((e) => e.id));
+      await _load(quiet: true);
+    } catch (err) {
+      Toasts.error(failed, errorText(err));
+    } finally {
+      if (mounted) setState(() => _bulkBusy = false);
+    }
   }
 
   Future<void> _delete(pb.SecretEntry e) async {
@@ -178,10 +293,19 @@ class _SecretsScreenState extends State<SecretsScreen> {
       switch (e.kind) {
         case pb.SecretKind.SECRET_TOTP:
           if (_codes != null) await copyTotp(_codes!, e.id);
-        case pb.SecretKind.SECRET_SSH:
+        case pb.SecretKind.SECRET_SSH || pb.SecretKind.SECRET_GPG:
           await SecretClipboard.copyPlain(e.publicKey, tr('Public key', 'Публичный ключ'));
         case pb.SecretKind.SECRET_WEB3:
           await SecretClipboard.copyPlain(e.address, tr('Address', 'Адрес'));
+        case pb.SecretKind.SECRET_VPN:
+          if (!e.isVpnKey) {
+            await SecretClipboard.copyPlain(e.url, tr('Address', 'Адрес'));
+            break;
+          }
+          final full = await _core.api.getSecret(pb.IdRequest(id: e.id));
+          final key = full.config.trim();
+          full.clear();
+          await SecretClipboard.copy(key, tr('Key', 'Ключ'));
         case pb.SecretKind.SECRET_SERVER:
           await SecretClipboard.copyPlain(sshTarget(e), tr('Address', 'Адрес'));
         default:
@@ -209,36 +333,75 @@ class _SecretsScreenState extends State<SecretsScreen> {
     final readOnly = !(context.select<CoreCubit, bool>((c) => c.state.state?.ready ?? false));
     final groups = _groupById;
     final selected = groups[_group];
+    final labelFilter = _labelFilter();
+    final shown = _shown;
+    final picked = readOnly ? const <pb.SecretEntry>[] : shown.where((e) => _picked.contains(e.id)).toList();
     final showNone = _groups.isNotEmpty && _count(_none) > 0;
     final groupList = _GroupList(
       groups: _groups,
       selected: _group,
       showNone: showNone,
       count: _count,
-      onSelect: (id) => setState(() => _group = id),
+      onSelect: (id) => setState(() {
+        _group = id;
+        _picked.clear();
+      }),
       onAdd: readOnly ? null : () => _editGroup(),
       horizontal: hm.mobile,
     );
     final table = HmTable<pb.SecretEntry>(
-      items: _shown,
+      items: shown,
+      isPicked: readOnly ? null : (e) => _picked.contains(e.id),
+      onPick: readOnly
+          ? null
+          : (items, on) => setState(() {
+              final ids = items.map((e) => e.id);
+              on ? _picked.addAll(ids) : _picked.removeAll(ids);
+            }),
       loading: _loading,
       error: _error,
       emptyText: _query.text.isNotEmpty
           ? tr('Nothing found', 'Ничего не найдено')
           : (_listed.isEmpty
-                ? (_totp ? tr('No 2FA codes yet', '2FA-кодов пока нет') : tr('The safe is empty', 'Сейф пуст'))
+                ? switch (_tab) {
+                    SafeTab.passwords => tr('No passwords yet', 'Паролей пока нет'),
+                    SafeTab.keys => tr('No keys yet', 'Ключей пока нет'),
+                    SafeTab.servers => tr('No servers yet', 'Серверов пока нет'),
+                    SafeTab.vpn => tr('No VPNs yet', 'VPN пока нет'),
+                    SafeTab.totp => tr('No 2FA codes yet', '2FA-кодов пока нет'),
+                  }
                 : tr('No entries in this group', 'В группе нет записей')),
-      emptyIcon: _query.text.isNotEmpty ? Icons.search_off : (_totp ? Icons.pin_outlined : Icons.password_outlined),
+      emptyIcon: _query.text.isNotEmpty
+          ? Icons.search_off
+          : switch (_tab) {
+              SafeTab.passwords => Icons.password_outlined,
+              SafeTab.keys => Icons.key_outlined,
+              SafeTab.servers => Icons.dns_outlined,
+              SafeTab.vpn => Icons.vpn_lock_outlined,
+              SafeTab.totp => Icons.pin_outlined,
+            },
       emptyAction: _query.text.isEmpty && !_loading && !readOnly
-          ? HmButton(_totp ? tr('Add 2FA code', 'Добавить 2FA-код') : tr('Add entry', 'Добавить запись'), icon: Icons.add, onPressed: _add)
+          ? HmButton(
+              switch (_tab) {
+                SafeTab.passwords => tr('Add password', 'Добавить пароль'),
+                SafeTab.keys => tr('Add key', 'Добавить ключ'),
+                SafeTab.servers => tr('Add server', 'Добавить сервер'),
+                SafeTab.vpn => tr('Add VPN', 'Добавить VPN'),
+                SafeTab.totp => tr('Add 2FA code', 'Добавить 2FA-код'),
+              },
+              icon: Icons.add,
+              onPressed: _add,
+            )
           : null,
       search: HmSearchField(controller: _query, placeholder: tr('Search…', 'Поиск…'), onChanged: (_) => setState(() {})),
       controls: [
+        ?labelFilter,
         if (!readOnly) ...[
           HmButton(tr('Add', 'Добавить'), variant: HmVariant.primary, icon: Icons.add, onPressed: _add),
-          _totp
-              ? HmButton(tr('From link', 'Из ссылки'), icon: Icons.link, onPressed: _import)
-              : HmButton(tr('Import', 'Импорт'), icon: Icons.file_download_outlined, onPressed: _import),
+          if (_totp)
+            HmButton(tr('From link', 'Из ссылки'), icon: Icons.link, onPressed: _import)
+          else if (_tab == SafeTab.passwords)
+            HmButton(tr('Import', 'Импорт'), icon: Icons.file_download_outlined, onPressed: _import),
         ],
         if (selected != null && !readOnly)
           HmButton(tr('Edit group', 'Изменить группу'), icon: Icons.edit_outlined, onPressed: () => _editGroup(selected)),
@@ -260,47 +423,61 @@ class _SecretsScreenState extends State<SecretsScreen> {
           HmActionButton(icon: Icons.delete_outline, label: tr('Delete', 'Удалить'), kind: HmAction.delete, onPressed: () => _delete(e)),
       ],
     );
-    final modes = HmSegmented<bool>(
-      options: {false: tr('Passwords and keys', 'Пароли и ключи'), true: tr('2FA codes', '2FA-коды')},
-      value: _totp,
-      onChanged: _setMode,
+    final modes = HmSegmented<SafeTab>(
+      options: {for (final t in SafeTab.values) t: hm.mobile && t == SafeTab.totp ? '2FA' : t.label},
+      value: _tab,
+      onChanged: _setTab,
     );
     return BlocListener<CoreCubit, CoreState>(
       listenWhen: (a, b) =>
           a.treeRev != b.treeRev || a.secretsRev != b.secretsRev || (a.state?.ready ?? false) != (b.state?.ready ?? false),
       listener: (_, _) => _load(quiet: true),
-      child: HmPage(
-        onRefresh: () => _load(quiet: true),
+      child: Column(
         children: [
-          HmPageTitle(tr('Passwords', 'Пароли')),
-          modes,
-          if (readOnly)
-            HmBanner(
-              tr(
-                'No storage is available: this is the copy kept on this device. Codes and passwords can be read; changes are possible once storages are back.',
-                'Хранилища недоступны: показана копия на этом устройстве. Коды и пароли можно читать; изменения — когда хранилища вернутся.',
-              ),
-              tone: HmTone.warning,
-            ),
-          if (_broken > 0)
-            HmBanner(
-              tr(
-                '$_broken records could not be opened with this vault’s key.',
-                'Не удалось открыть записей: $_broken (не тот ключ vault).',
-              ),
-              tone: HmTone.error,
-            ),
-          if (hm.mobile) ...[
-            groupList,
-            table,
-          ] else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: HmPage(
+              onRefresh: () => _load(quiet: true),
               children: [
-                SizedBox(width: 240, child: groupList),
-                SizedBox(width: hm.gapMd),
-                Expanded(child: table),
+                HmPageTitle(tr('Passwords', 'Пароли')),
+                modes,
+                if (readOnly)
+                  HmBanner(
+                    tr(
+                      'No storage is available: this is the copy kept on this device. Codes and passwords can be read; changes are possible once storages are back.',
+                      'Хранилища недоступны: показана копия на этом устройстве. Коды и пароли можно читать; изменения — когда хранилища вернутся.',
+                    ),
+                    tone: HmTone.warning,
+                  ),
+                if (_broken > 0)
+                  HmBanner(
+                    tr(
+                      '$_broken records could not be opened with this vault’s key.',
+                      'Не удалось открыть записей: $_broken (не тот ключ vault).',
+                    ),
+                    tone: HmTone.error,
+                  ),
+                if (hm.mobile) ...[
+                  groupList,
+                  table,
+                ] else
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(width: 240, child: groupList),
+                      SizedBox(width: hm.gapMd),
+                      Expanded(child: table),
+                    ],
+                  ),
               ],
+            ),
+          ),
+          if (picked.isNotEmpty)
+            _BulkBar(
+              count: picked.length,
+              busy: _bulkBusy,
+              onMove: (anchor) => _movePicked(anchor, picked),
+              onDelete: () => _deletePicked(picked),
+              onClear: () => setState(_picked.clear),
             ),
         ],
       ),
@@ -346,10 +523,7 @@ class _SecretsScreenState extends State<SecretsScreen> {
   ];
 
   List<Widget> _passwordActions(pb.SecretEntry e) => [
-    if (e.kind != pb.SecretKind.SECRET_SSH &&
-        e.kind != pb.SecretKind.SECRET_WEB3 &&
-        e.kind != pb.SecretKind.SECRET_SERVER &&
-        e.username.isNotEmpty)
+    if (_tab == SafeTab.passwords && e.username.isNotEmpty)
       HmActionButton(
         icon: Icons.person_outline,
         label: tr('Copy login', 'Копировать логин'),
@@ -359,13 +533,21 @@ class _SecretsScreenState extends State<SecretsScreen> {
     HmActionButton(
       icon: Icons.copy_outlined,
       label: switch (e.kind) {
-        pb.SecretKind.SECRET_SSH => tr('Copy public key', 'Копировать публичный ключ'),
-        pb.SecretKind.SECRET_WEB3 || pb.SecretKind.SECRET_SERVER => tr('Copy address', 'Копировать адрес'),
+        pb.SecretKind.SECRET_SSH || pb.SecretKind.SECRET_GPG => tr('Copy public key', 'Копировать публичный ключ'),
+        pb.SecretKind.SECRET_VPN when e.isVpnKey => tr('Copy key', 'Копировать ключ'),
+        pb.SecretKind.SECRET_WEB3 || pb.SecretKind.SECRET_SERVER || pb.SecretKind.SECRET_VPN => tr('Copy address', 'Копировать адрес'),
         _ => tr('Copy password', 'Копировать пароль'),
       },
       kind: HmAction.neutral,
       onPressed: () => _quickCopy(e),
     ),
+    if (canInstallKey(e))
+      HmActionButton(
+        icon: Icons.install_desktop,
+        label: tr('Install locally', 'Установить локально'),
+        kind: HmAction.success,
+        onPressed: () => installKey(context, e),
+      ),
   ];
 
   List<HmColumn<pb.SecretEntry>> _passwordColumns(Map<String, pb.SecretGroup> groups) => [
@@ -374,25 +556,30 @@ class _SecretsScreenState extends State<SecretsScreen> {
       flex: 3,
       minWidth: 220,
       sortKey: (e) => e.title.toLowerCase(),
-      cell: (e) => _TitleCell(entry: e, group: _group == _all ? groups[e.groupId] : null),
+      cell: (e) => _TitleCell(entry: e, group: _group == _all ? groups[e.groupId] : null, labels: _labels),
     ),
     HmColumn(
-      label: tr('Login / key', 'Логин / ключ'),
+      label: switch (_tab) {
+        SafeTab.keys => tr('Key', 'Ключ'),
+        SafeTab.servers || SafeTab.vpn => tr('Address', 'Адрес'),
+        _ => tr('Login', 'Логин'),
+      },
       flex: 3,
       minWidth: 180,
       cardIf: (e) => _subtitle(e).isNotEmpty,
       sortKey: (e) => _subtitle(e).toLowerCase(),
       cell: (e) => Text(_subtitle(e), maxLines: 1, overflow: TextOverflow.ellipsis),
     ),
-    HmColumn(
-      label: tr('Type', 'Тип'),
-      width: 120,
-      sortKey: (e) => e.kind.value,
-      cell: (e) => Align(
-        alignment: Alignment.centerLeft,
-        child: _KindBadge(entry: e),
+    if (_tab == SafeTab.keys || _tab == SafeTab.vpn)
+      HmColumn(
+        label: tr('Type', 'Тип'),
+        width: _tab == SafeTab.vpn ? 180 : 120,
+        sortKey: (e) => e.kind.value,
+        cell: (e) => Align(
+          alignment: Alignment.centerLeft,
+          child: _KindBadge(entry: e),
+        ),
       ),
-    ),
     HmColumn(
       label: tr('Changed', 'Изменена'),
       width: 180,
@@ -404,21 +591,81 @@ class _SecretsScreenState extends State<SecretsScreen> {
 
   static String _subtitle(pb.SecretEntry e) => switch (e.kind) {
     pb.SecretKind.SECRET_SSH => e.fingerprint,
+    pb.SecretKind.SECRET_GPG => e.comment.isNotEmpty ? e.comment : e.fingerprint,
     pb.SecretKind.SECRET_WEB3 => e.address,
     pb.SecretKind.SECRET_SERVER => sshTarget(e),
+    pb.SecretKind.SECRET_VPN => e.vpnSubtitle,
     _ => e.username.isNotEmpty ? e.username : e.url,
   };
 }
 
+/// What to do with the ticked entries. It stays under the scrolled list,
+/// so it is in reach from any row.
+class _BulkBar extends StatelessWidget {
+  const _BulkBar({required this.count, required this.busy, required this.onMove, required this.onDelete, required this.onClear});
+
+  final int count;
+  final bool busy;
+  final void Function(BuildContext anchor) onMove;
+  final VoidCallback onDelete;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final hm = Hm.of(context);
+    final text = Text(tr('Selected: $count', 'Выбрано: $count'), style: HmText.body);
+    final clear = HmIconButton(icon: Icons.close, label: tr('Clear selection', 'Снять выделение'), onPressed: busy ? null : onClear);
+    final buttons = [
+      // The group list opens at the button.
+      Builder(
+        builder: (anchor) =>
+            HmButton(tr('Move to group', 'В группу'), icon: Icons.drive_file_move_outlined, onPressed: busy ? null : () => onMove(anchor)),
+      ),
+      HmButton(tr('Delete', 'Удалить'), variant: HmVariant.red, icon: Icons.delete_outline, onPressed: busy ? null : onDelete),
+    ];
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: hm.pageX, vertical: 10),
+      decoration: const BoxDecoration(
+        color: HmColors.surface,
+        border: Border(top: BorderSide(color: HmColors.border)),
+      ),
+      child: hm.mobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: text),
+                    clear,
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: buttons),
+              ],
+            )
+          : Row(
+              children: [
+                text,
+                const Spacer(),
+                for (final b in buttons) ...[b, const SizedBox(width: 8)],
+                clear,
+              ],
+            ),
+    );
+  }
+}
+
 class _TitleCell extends StatelessWidget {
-  const _TitleCell({required this.entry, this.group});
+  const _TitleCell({required this.entry, this.group, this.labels});
 
   final pb.SecretEntry entry;
   final pb.SecretGroup? group;
+  final SecretLabels? labels; // null: labels are not shown
 
   @override
   Widget build(BuildContext context) {
     final e = entry;
+    final shown = labels == null ? const <MapEntry<String, String>>[] : (e.labels.entries.toList()..sort((a, b) => a.key.compareTo(b.key)));
     return Row(
       children: [
         Icon(kindIcon(e.kind), size: 16, color: HmColors.accent),
@@ -433,6 +680,13 @@ class _TitleCell extends StatelessWidget {
             ],
           ),
         ),
+        for (final l in shown) ...[
+          const SizedBox(width: 8),
+          Tooltip(
+            message: labels!.describe(l.key, l.value),
+            child: HmBadge(labels!.valueName(l.key, l.value), tone: HmTone.info, icon: Icons.label_outline),
+          ),
+        ],
         if (e.conflictOf.isNotEmpty) ...[const SizedBox(width: 8), HmBadge(tr('conflict', 'конфликт'), tone: HmTone.error)],
       ],
     );
@@ -442,8 +696,10 @@ class _TitleCell extends StatelessWidget {
 IconData kindIcon(pb.SecretKind k) => switch (k) {
   pb.SecretKind.SECRET_TOTP => Icons.pin_outlined,
   pb.SecretKind.SECRET_SSH => Icons.terminal,
+  pb.SecretKind.SECRET_GPG => Icons.enhanced_encryption_outlined,
   pb.SecretKind.SECRET_WEB3 => Icons.account_balance_wallet_outlined,
   pb.SecretKind.SECRET_SERVER => Icons.dns_outlined,
+  pb.SecretKind.SECRET_VPN => Icons.vpn_lock_outlined,
   _ => Icons.key_outlined,
 };
 
@@ -455,8 +711,10 @@ class _KindBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => switch (entry.kind) {
     pb.SecretKind.SECRET_SSH => const HmBadge('SSH', tone: HmTone.info),
+    pb.SecretKind.SECRET_GPG => const HmBadge('GPG', tone: HmTone.ok),
     pb.SecretKind.SECRET_WEB3 => HmBadge(entry.network == pb.Web3Network.WEB3_SOLANA ? 'SOLANA' : 'EVM', tone: HmTone.accent),
     pb.SecretKind.SECRET_TOTP => const HmBadge('2FA', tone: HmTone.ok),
+    pb.SecretKind.SECRET_VPN => HmBadge(entry.vpnBadge, tone: entry.isVpnSubscription ? HmTone.accent : HmTone.info),
     pb.SecretKind.SECRET_SERVER => HmBadge(tr('server', 'сервер'), tone: HmTone.info),
     _ => HmBadge(tr('password', 'пароль')),
   };

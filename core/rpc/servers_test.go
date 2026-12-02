@@ -183,6 +183,24 @@ func TestConnectorSSHKeysAndServers(t *testing.T) {
 		t.Fatalf("no host: %v", err)
 	}
 
+	// An RDP server: the protocol and the certificate fingerprints go through.
+	rdpCert := "x509 SHA256:" + strings.Repeat("A", 43)
+	rdp, err := c.PutServer(sm, &cpb.PutServerRequest{Server: &cpb.Server{Name: "win", Host: "win.example", Port: 3390,
+		User: "me", Auth: cpb.Server_PASSWORD, Password: "pw", Protocol: cpb.Server_RDP, HostKeys: []string{rdpCert}}})
+	if err != nil || rdp.Protocol != cpb.Server_RDP || rdp.Port != 3390 || len(rdp.HostKeys) != 1 {
+		t.Fatalf("rdp: %+v %v", rdp, err)
+	}
+	if _, err := c.PutServer(sm, &cpb.PutServerRequest{Server: &cpb.Server{Host: "h", Protocol: 7}}); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("an unknown protocol: %v", err)
+	}
+	if en, err := s.GetSecret(ctx, &pb.IdRequest{Id: rdp.Id}); err != nil || en.Server.GetProtocol() != pb.ServerProtocol_SERVER_PROTOCOL_RDP {
+		t.Fatalf("rdp entry: %+v %v", en, err)
+	}
+	if _, err := c.DeleteServer(sm, &cpb.DeleteServerRequest{Id: rdp.Id, Base: rdp.Revision}); err != nil {
+		t.Fatal(err)
+	}
+	recvUntil(t, w, cpb.Change_SERVER, rdp.Id)
+
 	// The user sees it in Shard as a server entry.
 	en, err := s.GetSecret(ctx, &pb.IdRequest{Id: sv.Id})
 	if err != nil || en.Kind != pb.SecretKind_SECRET_SERVER || en.Url != "db1.example:2222" || en.Server.GetSshKeyId() != key.Id ||

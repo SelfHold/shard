@@ -8,6 +8,58 @@ Before 1.0.0 the on-storage format and the gRPC API may change between minor ver
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-02
+
+### Fixed
+
+- **Linux: the window after a monitor change.** When the monitor configuration changed
+  (a monitor plugged in or out, the lid closed, another resolution or scale), the window
+  became huge and cut off (X11) or drew into a quarter of itself (Wayland). The window now
+  follows the new scale; it may blink once while it does.
+
+## [0.4.0] - 2026-12-02
+
+### Added
+
+- **RDP servers**: a server entry has a protocol, SSH or RDP. An RDP server logs in with a
+  password and keeps its trusted TLS certificates (`x509 SHA256:…`) where an SSH server
+  keeps host keys. Connector API: `Server.protocol`; apps that speak only SSH skip the
+  others. Update every device: an older version shows an RDP server as SSH and refuses to
+  save it.
+
+## [0.3.0] - 2026-11-30
+
+### Added
+
+- **GPG keys** in the password safe; the fingerprint, user id and public key are computed
+  from the private key. Update every device: older versions do not know this kind of entry.
+- **Install locally** for SSH and GPG keys (desktop): an SSH key is written to `~/.ssh`
+  without replacing existing files, a GPG key is imported into gpg and gpg-agent.
+- **VPN** tab in the password safe: OpenVPN configurations (`.ovpn` with certificates and keys
+  inside), with the login. On Linux **Install locally** adds one to NetworkManager (needs its
+  OpenVPN plugin); anywhere it can be saved back to a file. Update every device: older versions
+  do not know this kind of entry and lose the configuration if they edit it.
+- The VPN tab also takes **Amnezia** configurations: AmneziaWG and WireGuard `.conf` files and
+  `vpn://` keys of AmneziaVPN (also as bare base64), including paid ones. On Linux Install
+  locally puts AmneziaWG into `/etc/amnezia/amneziawg` for `awg-quick`, also out of a key of
+  one's own server. A subscription key holds no tunnel: it is copied into AmneziaVPN.
+- **Bulk changes** in the password safe: tick entries (or all that the filters show) and move
+  them to a group or delete them, in one commit.
+- **Key generation** in the password safe: SSH and GPG keys (Ed25519 or RSA 4096, optionally
+  encrypted with a passphrase) and web3 keys (EVM, Solana). The core makes the private key
+  and stores it sealed.
+
+### Changed
+
+- The password safe has five tabs: Passwords, Keys (SSH, GPG, web3), Servers, VPN, 2FA codes.
+
+### Fixed
+
+- A change (also a login saved by a connected app) no longer waits while packed journal
+  segments are removed from a slow storage. It could appear minutes late.
+
+## [0.2.0] - 2026-11-29
+
 ### Changed
 
 - The project is now called **Shard** and lives at <https://github.com/SelfHold/shard>.
@@ -26,6 +78,10 @@ Before 1.0.0 the on-storage format and the gRPC API may change between minor ver
 
 ### Added
 
+- **Login labels** (Connector API v1, § 12.5): apps put labels on logins (`Login.labels`,
+  e.g. Enclave's browser profile) and name them in their record `shard.labels`. The
+  password list shows them, filters by them, and the editor moves a login to another
+  label or gives one to a login made in Shard.
 - **Connected apps** (Connector API v1, `proto/connector.proto`, `docs/CONNECTOR.md`):
   other apps keep small records (settings files) in the vault, the same on all devices.
   Pairing per device with a 6-digit code (app UI dialog, Vault → Connected apps,
@@ -95,4 +151,9 @@ First version (not published as a release).
 - **Android:** in-process core (gomobile AAR), foreground sync service and a
   DocumentsProvider that exposes the vault in the system file picker with streamed reads.
 
-[Unreleased]: https://github.com/SelfHold/shard/commits/main
+[Unreleased]: https://github.com/SelfHold/shard/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/SelfHold/shard/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/SelfHold/shard/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/SelfHold/shard/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/SelfHold/shard/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/SelfHold/shard/releases/tag/v0.1.0

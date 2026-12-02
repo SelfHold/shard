@@ -55,6 +55,7 @@ func (s *Server) loginPB(l engine.Login, vault string) *pb.Login {
 		Username: l.Username, Password: l.Password, UsernameElement: l.UsernameElement,
 		PasswordElement: l.PasswordElement, DisplayName: l.DisplayName, Notes: l.Notes,
 		FederationOrigin: l.FederationOrigin, Blocked: l.Blocked, Extra: l.Extra, DeviceName: l.DeviceName,
+		Labels: l.Labels,
 	}
 	if !l.Created.IsZero() {
 		out.CreatedMs = l.Created.UnixMilli()
@@ -77,10 +78,13 @@ func loginFromPB(l *pb.Login) engine.Login {
 		ID: l.Id, SignonRealm: l.SignonRealm, URL: l.Url, ActionURL: l.ActionUrl, Username: l.Username,
 		Password: l.Password, UsernameElement: l.UsernameElement, PasswordElement: l.PasswordElement,
 		DisplayName: l.DisplayName, Notes: l.Notes, FederationOrigin: l.FederationOrigin, Blocked: l.Blocked,
-		Extra: l.Extra,
+		Extra: l.Extra, Labels: l.Labels,
 	}
 	if len(out.Extra) == 0 {
 		out.Extra = nil
+	}
+	if len(out.Labels) == 0 {
+		out.Labels = nil
 	}
 	if l.CreatedMs > 0 {
 		out.Created = time.UnixMilli(l.CreatedMs)

@@ -177,7 +177,9 @@ func sameSecret(k secrets.Kind, a, b secrets.Data) bool {
 	switch k {
 	case secrets.KindTOTP:
 		return a.TOTP != nil && b.TOTP != nil && *a.TOTP == *b.TOTP
-	case secrets.KindSSH, secrets.KindWeb3:
+	case secrets.KindVPN:
+		return a.Config == b.Config
+	case secrets.KindSSH, secrets.KindGPG, secrets.KindWeb3:
 		return a.PrivateKey == b.PrivateKey
 	}
 	return a.Password == b.Password && strings.TrimSpace(a.Notes) == strings.TrimSpace(b.Notes)

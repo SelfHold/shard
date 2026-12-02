@@ -197,6 +197,49 @@ func TestServersOverSafe(t *testing.T) {
 	}
 }
 
+func TestRDPServerOverSafe(t *testing.T) {
+	ctx := context.Background()
+	a := newWorld(t).device("laptop")
+	cert := secrets.CertFingerprintPrefix + strings.Repeat("A", 43) // 32 zero bytes
+	sv, err := a.ServerPut(ctx, Server{Name: "win", Host: "win.example", User: `CORP\me`, Protocol: secrets.ProtocolRDP,
+		Auth: secrets.AuthPassword, Password: "pw", HostKeys: []string{cert}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := a.ServerGet([]string{sv.ID})
+	if len(got) != 1 || got[0].Protocol != secrets.ProtocolRDP || got[0].Port != 0 || got[0].User != `CORP\me` ||
+		len(got[0].HostKeys) != 1 || got[0].HostKeys[0] != cert {
+		t.Fatalf("rdp server: %+v", got)
+	}
+	if list, _ := a.ServerList("", false); len(list) != 1 || list[0].Protocol != secrets.ProtocolRDP {
+		t.Fatalf("list: %+v", list)
+	}
+	// The protocol survives an edit in Shard that does not send the server fields.
+	cur, _ := a.OpenSecret(sv.ID)
+	m := cur.Meta
+	m.Server, m.Title = nil, "renamed"
+	if _, err := a.PutSecret(ctx, sv.ID, cur.Version, m, secrets.Data{Password: "pw2"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := a.ServerGet([]string{sv.ID}); got[0].Protocol != secrets.ProtocolRDP || got[0].Name != "renamed" {
+		t.Fatalf("after an edit in Shard: %+v", got[0])
+	}
+
+	_, sshKey := testSSHKey(t, "")
+	for name, bad := range map[string]Server{
+		"ssh host key": {Host: "h", Protocol: secrets.ProtocolRDP, HostKeys: []string{sshKey}},
+		"short cert":   {Host: "h", Protocol: secrets.ProtocolRDP, HostKeys: []string{secrets.CertFingerprintPrefix + "AAAA"}},
+		"cert on ssh":  {Host: "h", HostKeys: []string{cert}},
+		"ssh key auth": {Host: "h", Protocol: secrets.ProtocolRDP, Auth: secrets.AuthSSHKey, SSHKeyID: "k"},
+		"agent auth":   {Host: "h", Protocol: secrets.ProtocolRDP, Auth: secrets.AuthAgent},
+		"unknown":      {Host: "h", Protocol: "vnc"},
+	} {
+		if _, err := a.ServerPut(ctx, bad, ""); !errors.Is(err, secrets.ErrInvalid) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // A server changed on two devices while they could not see each other is
 // kept twice: the second is a conflict copy, a server of its own.
 func TestServersOfflineTwoDevices(t *testing.T) {

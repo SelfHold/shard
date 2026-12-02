@@ -307,3 +307,50 @@ func TestConnectorLoginsOffline(t *testing.T) {
 		t.Fatalf("locked: %v", err)
 	}
 }
+
+// Labels: an app puts them on logins and names them; the Shard UI lists
+// both and moves a login to another label.
+func TestConnectorLoginLabels(t *testing.T) {
+	ctx := context.Background()
+	s := readyService(t)
+	c := connectorClient(t, s)
+	app, _ := pairApp(t, s, c, "enclave", []string{"passwords"}, []string{"passwords"})
+
+	l, err := c.PutLogin(app, &cpb.PutLoginRequest{Login: &cpb.Login{Url: "https://site.example/", Username: "u",
+		Password: "p", Labels: map[string]string{"enclave.profile": "slot-a"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Put(app, &cpb.PutRequest{Key: "shard.labels", Data: []byte(
+		`{"labels": {"enclave.profile": {"name": "Enclave profile", "values": {"slot-a": "Work", "slot-b": "Home"}}}}`)}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := c.ListLogins(app, &cpb.ListLoginsRequest{})
+	if err != nil || len(list.Logins) != 1 || list.Logins[0].Labels["enclave.profile"] != "slot-a" {
+		t.Fatalf("listed without data: %+v %v", list, err)
+	}
+
+	safe, err := s.ListSecrets(ctx, &pb.Empty{})
+	if err != nil || len(safe.Entries) != 1 || safe.Entries[0].Labels["enclave.profile"] != "slot-a" ||
+		len(safe.LabelKinds) != 1 || safe.LabelKinds[0].Name != "Enclave profile" || safe.LabelKinds[0].App != "enclave" ||
+		safe.LabelKinds[0].Values["slot-b"] != "Home" {
+		t.Fatalf("safe: %+v %v", safe, err)
+	}
+
+	// An edit without labels_set keeps them; with it, they are replaced.
+	en := proto.Clone(safe.Entries[0]).(*pb.SecretEntry)
+	en.Labels, en.Password = nil, "p2"
+	put, err := s.PutSecret(ctx, en)
+	if err != nil || put.Labels["enclave.profile"] != "slot-a" {
+		t.Fatalf("kept: %+v %v", put, err)
+	}
+	en = proto.Clone(put).(*pb.SecretEntry)
+	en.Password, en.Labels, en.LabelsSet = "p2", map[string]string{"enclave.profile": "slot-b"}, true
+	if _, err := s.PutSecret(ctx, en); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.GetLogins(app, &cpb.GetLoginsRequest{Ids: []string{l.Id}})
+	if err != nil || len(got.Logins) != 1 || got.Logins[0].Labels["enclave.profile"] != "slot-b" {
+		t.Fatalf("moved: %+v %v", got, err)
+	}
+}

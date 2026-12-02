@@ -73,18 +73,26 @@ service Shard {
   // k/m for new files; Repair re-encodes existing ones.
   rpc SetRedundancy(SetRedundancyRequest) returns (Empty);
 
-  // Password safe: passwords, SSH and web3 keys in groups. Lists carry no
+  // Password safe: passwords, SSH, GPG and web3 keys in groups. Lists carry no
   // secret fields; GetSecret opens one entry (show it, then forget it).
   rpc ListSecrets(Empty) returns (SecretsReply);
   rpc GetSecret(IdRequest) returns (SecretEntry);
   // Creates (empty id) or replaces an entry; returns it without secrets.
   rpc PutSecret(SecretEntry) returns (SecretEntry);
   rpc DeleteSecret(IdRequest) returns (Empty);
+  // Both work on many entries in one commit. Entries gone meanwhile are
+  // left out; a move also skips those already in the group.
+  rpc MoveSecrets(MoveSecretsRequest) returns (SecretsChangedReply);
+  rpc DeleteSecrets(DeleteSecretsRequest) returns (SecretsChangedReply);
   rpc PutSecretGroup(SecretGroup) returns (SecretGroup);
   // Entries of a removed group stay, without a group.
   rpc DeleteSecretGroup(IdRequest) returns (Empty);
   // Public key of a private key, for the editor; nothing is stored.
   rpc DeriveKey(DeriveKeyRequest) returns (DerivedKey);
+  // Puts an SSH key into ~/.ssh, a GPG key into gpg and gpg-agent or a VPN
+  // into NetworkManager or /etc/amnezia of this computer (not on phones). A file with other content is never
+  // replaced: ALREADY_EXISTS.
+  rpc InstallKey(InstallKeyRequest) returns (InstallKeyReply);
   // Current codes of every TOTP entry (the secrets stay in the core).
   rpc TotpCodes(Empty) returns (TotpCodesReply);
   // Removes a used recovery code from a TOTP entry; returns it without secrets.
@@ -440,6 +448,12 @@ enum SecretKind {
   // A server reached over SSH (Connector API scope "servers"): url is
   // host[:port], username the login user, password the SSH password.
   SECRET_SERVER = 5;
+  SECRET_GPG = 6; // an OpenPGP private key, armored
+  // A VPN client configuration: config holds it. key_type (openvpn,
+  // wireguard, amneziawg; keys of AmneziaVPN: amnezia-openvpn, amnezia-awg,
+  // amnezia-api = subscription, amnezia = other), url (the server) and
+  // comment (what a key tells about itself) are read from it by the core.
+  SECRET_VPN = 7;
 }
 
 enum Web3Network {
@@ -458,11 +472,11 @@ message SecretEntry {
   string group_id = 5;
   string username = 6;
   string url = 7;
-  string comment = 8; // SSH: comment of the public key line
+  string comment = 8; // SSH: comment of the public key line; GPG: user id (read only)
   Web3Network network = 9;
   // Derived by the core from the private key (read only).
   string key_type = 10;
-  string public_key = 11; // SSH: authorized_keys line
+  string public_key = 11; // SSH: authorized_keys line; GPG: armored block
   string fingerprint = 12;
   string address = 13;
   int64 created_unix = 14;
@@ -475,7 +489,7 @@ message SecretEntry {
   string password = 21;
   string notes = 22;
   string private_key = 23;
-  string passphrase = 24; // of an encrypted SSH key
+  string passphrase = 24; // of an encrypted SSH or GPG key
   // TOTP. In PutSecret the secret may be an otpauth:// URI (its parameters
   // then win); GetSecret returns the base32 key. 0 / "" = default.
   string totp_secret = 25;
@@ -487,6 +501,38 @@ message SecretEntry {
   // SERVER: the fields besides url / username / password / notes. Not
   // secret (listed); a PutSecret without it keeps the stored ones.
   SecretServer server = 30;
+  // Labels connected apps put on a login ("enclave.profile" → "a1b2c3d4");
+  // names in SecretsReply.label_kinds. Listed.
+  map<string, string> labels = 31;
+  // PutSecret: true replaces the labels with `labels` (empty = none);
+  // false keeps the stored ones.
+  bool labels_set = 32;
+  // PutSecret of a new SSH, GPG or WEB3 entry: the core makes the private
+  // key (private_key stays empty) and never sends it back here. With a
+  // passphrase an SSH or GPG key is encrypted with it.
+  GenerateKey generate = 33;
+  string config = 34; // VPN: text of the file, or the vpn:// key. Secret field.
+}
+
+enum KeyAlgorithm {
+  KEY_ALGORITHM_UNSPECIFIED = 0;
+  KEY_ED25519 = 1;
+  KEY_RSA4096 = 2;
+}
+
+message GenerateKey {
+  KeyAlgorithm algorithm = 1; // SSH and GPG
+  // GPG user id; one of them is needed.
+  string name = 2;
+  string email = 3;
+}
+
+// A label key apps put on logins, with the names its app gave it.
+message SecretLabelKind {
+  string key = 1;                // "<app id>.<name>"
+  string app = 2;                // the app id that named it
+  string name = 3;               // "Enclave profile"; "" = not named
+  map<string, string> values = 4; // value → name
 }
 
 enum ServerAuth {
@@ -496,16 +542,24 @@ enum ServerAuth {
   SERVER_AUTH_AGENT = 3;   // the device's ssh-agent
 }
 
+enum ServerProtocol {
+  SERVER_PROTOCOL_SSH = 0;
+  SERVER_PROTOCOL_RDP = 1;
+}
+
 message SecretServer {
   string folder = 1; // "a/b" nests folders in the apps' server trees
   ServerAuth auth = 2;
   string ssh_key_id = 3;
-  repeated string host_keys = 4; // trusted host keys, authorized_keys format
+  // Trusted host keys, authorized_keys format; RDP: certificate
+  // fingerprints, "x509 SHA256:...".
+  repeated string host_keys = 4;
   string jump_server_id = 5;
   repeated string tags = 6;
   // Fields apps keep with the server (keys "app_id.name"): only their
   // names, for display; the values stay with the entry.
   repeated string extra_keys = 7;
+  ServerProtocol protocol = 8;
 }
 
 message SecretGroup {
@@ -515,18 +569,44 @@ message SecretGroup {
   string conflict_of = 4;
 }
 
+message MoveSecretsRequest {
+  repeated string ids = 1;
+  string group_id = 2; // "" = no group
+}
+
+message DeleteSecretsRequest {
+  repeated string ids = 1; // entries only; groups are left alone
+}
+
+message SecretsChangedReply {
+  int32 changed = 1; // entries moved or deleted
+}
+
 message SecretsReply {
   repeated SecretGroup groups = 1;
   repeated SecretEntry entries = 2;
   int32 broken = 3; // records that could not be opened
+  // Every label key an app named (record "shard.labels"), by key.
+  repeated SecretLabelKind label_kinds = 4;
 }
 
 message DeriveKeyRequest {
-  SecretKind kind = 1; // SSH or WEB3
+  SecretKind kind = 1; // SSH, GPG, WEB3 or VPN
   Web3Network network = 2;
   string private_key = 3;
   string passphrase = 4;
   string comment = 5;
+  string config = 6; // VPN: the reply has key_type, address and user_id (label)
+}
+
+message InstallKeyRequest {
+  string id = 1;
+  string file_name = 2; // SSH: name of the file in ~/.ssh; VPN: name of the connection or interface
+}
+
+message InstallKeyReply {
+  string where = 1;  // SSH: path of the private key; GPG: "gpg-agent"; VPN: the connection
+  bool already = 2;  // it was installed before
 }
 
 message DerivedKey {
@@ -534,6 +614,7 @@ message DerivedKey {
   string public_key = 2;
   string fingerprint = 3;
   string address = 4;
+  string user_id = 5; // GPG
 }
 
 message TotpCode {

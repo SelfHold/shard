@@ -45,12 +45,31 @@ func authFromPB(a pb.Server_Auth) secrets.ServerAuth {
 	return secrets.AuthUnspecified // an unknown value too
 }
 
+func protocolToPB(p secrets.ServerProtocol) pb.Server_Protocol {
+	if p == secrets.ProtocolRDP {
+		return pb.Server_RDP
+	}
+	return pb.Server_SSH
+}
+
+// protocolFromPB: an unknown value is kept unknown, so ServerPut refuses
+// it instead of storing the server as SSH.
+func protocolFromPB(p pb.Server_Protocol) secrets.ServerProtocol {
+	switch p {
+	case pb.Server_SSH:
+		return secrets.ProtocolSSH
+	case pb.Server_RDP:
+		return secrets.ProtocolRDP
+	}
+	return secrets.ServerProtocol(p.String())
+}
+
 func serverPB(sv engine.Server) *pb.Server {
 	out := &pb.Server{
 		Id: sv.ID, Revision: sv.Revision, Name: sv.Name, Group: sv.Group, Host: sv.Host, Port: uint32(sv.Port),
 		User: sv.User, Auth: authToPB[sv.Auth], Password: sv.Password, SshKeyId: sv.SSHKeyID,
 		HostKeys: sv.HostKeys, JumpServerId: sv.JumpServerID, Notes: sv.Notes, Tags: sv.Tags,
-		DeviceName: sv.DeviceName, Extra: sv.Extra,
+		DeviceName: sv.DeviceName, Extra: sv.Extra, Protocol: protocolToPB(sv.Protocol),
 	}
 	if !sv.Created.IsZero() {
 		out.CreatedMs = sv.Created.UnixMilli()
@@ -68,7 +87,7 @@ func serverFromPB(sv *pb.Server) engine.Server {
 	out := engine.Server{
 		ID: sv.Id, Name: sv.Name, Group: sv.Group, Host: sv.Host, User: sv.User, Auth: authFromPB(sv.Auth),
 		Password: sv.Password, SSHKeyID: sv.SshKeyId, HostKeys: sv.HostKeys, JumpServerID: sv.JumpServerId,
-		Notes: sv.Notes, Tags: sv.Tags, Extra: sv.Extra,
+		Notes: sv.Notes, Tags: sv.Tags, Extra: sv.Extra, Protocol: protocolFromPB(sv.Protocol),
 	}
 	if sv.Port > 65535 {
 		out.Port = -1 // refused by ServerPut
