@@ -169,6 +169,56 @@ class SecretImportStatus extends $pb.ProtobufEnum {
   const SecretImportStatus._(super.value, super.name);
 }
 
+class Transfer_Kind extends $pb.ProtobufEnum {
+  static const Transfer_Kind KIND_UNSPECIFIED =
+      Transfer_Kind._(0, _omitEnumNames ? '' : 'KIND_UNSPECIFIED');
+  static const Transfer_Kind DOWNLOAD =
+      Transfer_Kind._(1, _omitEnumNames ? '' : 'DOWNLOAD');
+  static const Transfer_Kind UPLOAD =
+      Transfer_Kind._(2, _omitEnumNames ? '' : 'UPLOAD');
+
+  static const $core.List<Transfer_Kind> values = <Transfer_Kind>[
+    KIND_UNSPECIFIED,
+    DOWNLOAD,
+    UPLOAD,
+  ];
+
+  static final $core.List<Transfer_Kind?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 2);
+  static Transfer_Kind? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const Transfer_Kind._(super.value, super.name);
+}
+
+class Transfer_State extends $pb.ProtobufEnum {
+  static const Transfer_State STATE_UNSPECIFIED =
+      Transfer_State._(0, _omitEnumNames ? '' : 'STATE_UNSPECIFIED');
+  static const Transfer_State RUNNING =
+      Transfer_State._(1, _omitEnumNames ? '' : 'RUNNING');
+  static const Transfer_State DONE =
+      Transfer_State._(2, _omitEnumNames ? '' : 'DONE');
+  static const Transfer_State FAILED =
+      Transfer_State._(3, _omitEnumNames ? '' : 'FAILED');
+  static const Transfer_State CANCELLED =
+      Transfer_State._(4, _omitEnumNames ? '' : 'CANCELLED');
+
+  static const $core.List<Transfer_State> values = <Transfer_State>[
+    STATE_UNSPECIFIED,
+    RUNNING,
+    DONE,
+    FAILED,
+    CANCELLED,
+  ];
+
+  static final $core.List<Transfer_State?> _byValue =
+      $pb.ProtobufEnum.$_initByValueList(values, 4);
+  static Transfer_State? valueOf($core.int value) =>
+      value < 0 || value >= _byValue.length ? null : _byValue[value];
+
+  const Transfer_State._(super.value, super.name);
+}
+
 class Event_Kind extends $pb.ProtobufEnum {
   static const Event_Kind KIND_UNSPECIFIED =
       Event_Kind._(0, _omitEnumNames ? '' : 'KIND_UNSPECIFIED');
@@ -184,6 +234,8 @@ class Event_Kind extends $pb.ProtobufEnum {
       Event_Kind._(5, _omitEnumNames ? '' : 'SECRETS_CHANGED');
   static const Event_Kind APPS_CHANGED =
       Event_Kind._(6, _omitEnumNames ? '' : 'APPS_CHANGED');
+  static const Event_Kind TRANSFERS_CHANGED =
+      Event_Kind._(7, _omitEnumNames ? '' : 'TRANSFERS_CHANGED');
 
   static const $core.List<Event_Kind> values = <Event_Kind>[
     KIND_UNSPECIFIED,
@@ -193,10 +245,11 @@ class Event_Kind extends $pb.ProtobufEnum {
     SYNC_ERROR,
     SECRETS_CHANGED,
     APPS_CHANGED,
+    TRANSFERS_CHANGED,
   ];
 
   static final $core.List<Event_Kind?> _byValue =
-      $pb.ProtobufEnum.$_initByValueList(values, 6);
+      $pb.ProtobufEnum.$_initByValueList(values, 7);
   static Event_Kind? valueOf($core.int value) =>
       value < 0 || value >= _byValue.length ? null : _byValue[value];
 

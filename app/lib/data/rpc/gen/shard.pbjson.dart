@@ -741,6 +741,93 @@ final $typed_data.Uint8List downloadRequestDescriptor = $convert.base64Decode(
     'Cg9Eb3dubG9hZFJlcXVlc3QSEgoEcGF0aBgBIAEoCVIEcGF0aBIdCgpsb2NhbF9wYXRoGAIgAS'
     'gJUglsb2NhbFBhdGg=');
 
+@$core.Deprecated('Use transferDescriptor instead')
+const Transfer$json = {
+  '1': 'Transfer',
+  '2': [
+    {'1': 'id', '3': 1, '4': 1, '5': 9, '10': 'id'},
+    {
+      '1': 'kind',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.shard.v1.Transfer.Kind',
+      '10': 'kind'
+    },
+    {
+      '1': 'state',
+      '3': 3,
+      '4': 1,
+      '5': 14,
+      '6': '.selfhold.shard.v1.Transfer.State',
+      '10': 'state'
+    },
+    {'1': 'name', '3': 4, '4': 1, '5': 9, '10': 'name'},
+    {'1': 'path', '3': 5, '4': 1, '5': 9, '10': 'path'},
+    {'1': 'files', '3': 6, '4': 1, '5': 5, '10': 'files'},
+    {'1': 'total_bytes', '3': 7, '4': 1, '5': 3, '10': 'totalBytes'},
+    {'1': 'done_bytes', '3': 8, '4': 1, '5': 3, '10': 'doneBytes'},
+    {'1': 'started_unix', '3': 9, '4': 1, '5': 3, '10': 'startedUnix'},
+    {'1': 'ended_unix', '3': 10, '4': 1, '5': 3, '10': 'endedUnix'},
+    {'1': 'error', '3': 11, '4': 1, '5': 9, '10': 'error'},
+  ],
+  '4': [Transfer_Kind$json, Transfer_State$json],
+};
+
+@$core.Deprecated('Use transferDescriptor instead')
+const Transfer_Kind$json = {
+  '1': 'Kind',
+  '2': [
+    {'1': 'KIND_UNSPECIFIED', '2': 0},
+    {'1': 'DOWNLOAD', '2': 1},
+    {'1': 'UPLOAD', '2': 2},
+  ],
+};
+
+@$core.Deprecated('Use transferDescriptor instead')
+const Transfer_State$json = {
+  '1': 'State',
+  '2': [
+    {'1': 'STATE_UNSPECIFIED', '2': 0},
+    {'1': 'RUNNING', '2': 1},
+    {'1': 'DONE', '2': 2},
+    {'1': 'FAILED', '2': 3},
+    {'1': 'CANCELLED', '2': 4},
+  ],
+};
+
+/// Descriptor for `Transfer`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List transferDescriptor = $convert.base64Decode(
+    'CghUcmFuc2ZlchIOCgJpZBgBIAEoCVICaWQSNAoEa2luZBgCIAEoDjIgLnNlbGZob2xkLnNoYX'
+    'JkLnYxLlRyYW5zZmVyLktpbmRSBGtpbmQSNwoFc3RhdGUYAyABKA4yIS5zZWxmaG9sZC5zaGFy'
+    'ZC52MS5UcmFuc2Zlci5TdGF0ZVIFc3RhdGUSEgoEbmFtZRgEIAEoCVIEbmFtZRISCgRwYXRoGA'
+    'UgASgJUgRwYXRoEhQKBWZpbGVzGAYgASgFUgVmaWxlcxIfCgt0b3RhbF9ieXRlcxgHIAEoA1IK'
+    'dG90YWxCeXRlcxIdCgpkb25lX2J5dGVzGAggASgDUglkb25lQnl0ZXMSIQoMc3RhcnRlZF91bm'
+    'l4GAkgASgDUgtzdGFydGVkVW5peBIdCgplbmRlZF91bml4GAogASgDUgllbmRlZFVuaXgSFAoF'
+    'ZXJyb3IYCyABKAlSBWVycm9yIjYKBEtpbmQSFAoQS0lORF9VTlNQRUNJRklFRBAAEgwKCERPV0'
+    '5MT0FEEAESCgoGVVBMT0FEEAIiUAoFU3RhdGUSFQoRU1RBVEVfVU5TUEVDSUZJRUQQABILCgdS'
+    'VU5OSU5HEAESCAoERE9ORRACEgoKBkZBSUxFRBADEg0KCUNBTkNFTExFRBAE');
+
+@$core.Deprecated('Use transfersReplyDescriptor instead')
+const TransfersReply$json = {
+  '1': 'TransfersReply',
+  '2': [
+    {
+      '1': 'transfers',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.selfhold.shard.v1.Transfer',
+      '10': 'transfers'
+    },
+  ],
+};
+
+/// Descriptor for `TransfersReply`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List transfersReplyDescriptor = $convert.base64Decode(
+    'Cg5UcmFuc2ZlcnNSZXBseRI5Cgl0cmFuc2ZlcnMYASADKAsyGy5zZWxmaG9sZC5zaGFyZC52MS'
+    '5UcmFuc2ZlclIJdHJhbnNmZXJz');
+
 @$core.Deprecated('Use lockInfoDescriptor instead')
 const LockInfo$json = {
   '1': 'LockInfo',
@@ -886,15 +973,17 @@ const Event_Kind$json = {
     {'1': 'SYNC_ERROR', '2': 4},
     {'1': 'SECRETS_CHANGED', '2': 5},
     {'1': 'APPS_CHANGED', '2': 6},
+    {'1': 'TRANSFERS_CHANGED', '2': 7},
   ],
 };
 
 /// Descriptor for `Event`. Decode as a `google.protobuf.DescriptorProto`.
 final $typed_data.Uint8List eventDescriptor = $convert.base64Decode(
     'CgVFdmVudBIxCgRraW5kGAEgASgOMh0uc2VsZmhvbGQuc2hhcmQudjEuRXZlbnQuS2luZFIEa2'
-    'luZBIYCgdtZXNzYWdlGAIgASgJUgdtZXNzYWdlIocBCgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJ'
+    'luZBIYCgdtZXNzYWdlGAIgASgJUgdtZXNzYWdlIp4BCgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJ'
     'RUQQABIQCgxUUkVFX0NIQU5HRUQQARIRCg1TVEFURV9DSEFOR0VEEAISDQoJU1lOQ19ET05FEA'
-    'MSDgoKU1lOQ19FUlJPUhAEEhMKD1NFQ1JFVFNfQ0hBTkdFRBAFEhAKDEFQUFNfQ0hBTkdFRBAG');
+    'MSDgoKU1lOQ19FUlJPUhAEEhMKD1NFQ1JFVFNfQ0hBTkdFRBAFEhAKDEFQUFNfQ0hBTkdFRBAG'
+    'EhUKEVRSQU5TRkVSU19DSEFOR0VEEAc=');
 
 @$core.Deprecated('Use logsRequestDescriptor instead')
 const LogsRequest$json = {

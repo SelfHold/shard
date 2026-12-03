@@ -47,6 +47,9 @@ const (
 	Shard_Rename_FullMethodName            = "/selfhold.shard.v1.Shard/Rename"
 	Shard_Upload_FullMethodName            = "/selfhold.shard.v1.Shard/Upload"
 	Shard_Download_FullMethodName          = "/selfhold.shard.v1.Shard/Download"
+	Shard_Transfers_FullMethodName         = "/selfhold.shard.v1.Shard/Transfers"
+	Shard_CancelTransfer_FullMethodName    = "/selfhold.shard.v1.Shard/CancelTransfer"
+	Shard_ClearTransfers_FullMethodName    = "/selfhold.shard.v1.Shard/ClearTransfers"
 	Shard_Pin_FullMethodName               = "/selfhold.shard.v1.Shard/Pin"
 	Shard_Unpin_FullMethodName             = "/selfhold.shard.v1.Shard/Unpin"
 	Shard_LockHolder_FullMethodName        = "/selfhold.shard.v1.Shard/LockHolder"
@@ -131,6 +134,11 @@ type ShardClient interface {
 	Rename(ctx context.Context, in *RenameRequest, opts ...grpc.CallOption) (*Empty, error)
 	Upload(ctx context.Context, in *UploadRequest, opts ...grpc.CallOption) (*UploadReply, error)
 	Download(ctx context.Context, in *DownloadRequest, opts ...grpc.CallOption) (*Empty, error)
+	// Uploads and downloads of this app: running ones with progress, then the
+	// last finished ones. TRANSFERS_CHANGED tells when one starts or ends.
+	Transfers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*TransfersReply, error)
+	CancelTransfer(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*Empty, error)
+	ClearTransfers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*Empty, error)
 	// Keeping files on this device.
 	Pin(ctx context.Context, in *PathRequest, opts ...grpc.CallOption) (*Empty, error)
 	Unpin(ctx context.Context, in *PathRequest, opts ...grpc.CallOption) (*Empty, error)
@@ -502,6 +510,36 @@ func (c *shardClient) Download(ctx context.Context, in *DownloadRequest, opts ..
 	return out, nil
 }
 
+func (c *shardClient) Transfers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*TransfersReply, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(TransfersReply)
+	err := c.cc.Invoke(ctx, Shard_Transfers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shardClient) CancelTransfer(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, Shard_CancelTransfer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shardClient) ClearTransfers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*Empty, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Empty)
+	err := c.cc.Invoke(ctx, Shard_ClearTransfers_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *shardClient) Pin(ctx context.Context, in *PathRequest, opts ...grpc.CallOption) (*Empty, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Empty)
@@ -854,6 +892,11 @@ type ShardServer interface {
 	Rename(context.Context, *RenameRequest) (*Empty, error)
 	Upload(context.Context, *UploadRequest) (*UploadReply, error)
 	Download(context.Context, *DownloadRequest) (*Empty, error)
+	// Uploads and downloads of this app: running ones with progress, then the
+	// last finished ones. TRANSFERS_CHANGED tells when one starts or ends.
+	Transfers(context.Context, *Empty) (*TransfersReply, error)
+	CancelTransfer(context.Context, *IdRequest) (*Empty, error)
+	ClearTransfers(context.Context, *Empty) (*Empty, error)
 	// Keeping files on this device.
 	Pin(context.Context, *PathRequest) (*Empty, error)
 	Unpin(context.Context, *PathRequest) (*Empty, error)
@@ -1010,6 +1053,15 @@ func (UnimplementedShardServer) Upload(context.Context, *UploadRequest) (*Upload
 }
 func (UnimplementedShardServer) Download(context.Context, *DownloadRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method Download not implemented")
+}
+func (UnimplementedShardServer) Transfers(context.Context, *Empty) (*TransfersReply, error) {
+	return nil, status.Error(codes.Unimplemented, "method Transfers not implemented")
+}
+func (UnimplementedShardServer) CancelTransfer(context.Context, *IdRequest) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method CancelTransfer not implemented")
+}
+func (UnimplementedShardServer) ClearTransfers(context.Context, *Empty) (*Empty, error) {
+	return nil, status.Error(codes.Unimplemented, "method ClearTransfers not implemented")
 }
 func (UnimplementedShardServer) Pin(context.Context, *PathRequest) (*Empty, error) {
 	return nil, status.Error(codes.Unimplemented, "method Pin not implemented")
@@ -1605,6 +1657,60 @@ func _Shard_Download_Handler(srv interface{}, ctx context.Context, dec func(inte
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ShardServer).Download(ctx, req.(*DownloadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Shard_Transfers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).Transfers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_Transfers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).Transfers(ctx, req.(*Empty))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Shard_CancelTransfer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(IdRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).CancelTransfer(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_CancelTransfer_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).CancelTransfer(ctx, req.(*IdRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Shard_ClearTransfers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Empty)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).ClearTransfers(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_ClearTransfers_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).ClearTransfers(ctx, req.(*Empty))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -2234,6 +2340,18 @@ var Shard_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Download",
 			Handler:    _Shard_Download_Handler,
+		},
+		{
+			MethodName: "Transfers",
+			Handler:    _Shard_Transfers_Handler,
+		},
+		{
+			MethodName: "CancelTransfer",
+			Handler:    _Shard_CancelTransfer_Handler,
+		},
+		{
+			MethodName: "ClearTransfers",
+			Handler:    _Shard_ClearTransfers_Handler,
 		},
 		{
 			MethodName: "Pin",

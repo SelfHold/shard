@@ -43,8 +43,10 @@ class AndroidLauncher implements CoreLauncher {
 class DesktopLauncher implements CoreLauncher {
   static String get configDir {
     if (Platform.isWindows) return p.join(Platform.environment['APPDATA'] ?? '.', 'selfhold', 'shard');
-    final xdg = Platform.environment['XDG_CONFIG_HOME'];
     final home = Platform.environment['HOME'] ?? '.';
+    // Go's os.UserConfigDir, where shardd writes endpoint.json.
+    if (Platform.isMacOS) return p.join(home, 'Library', 'Application Support', 'selfhold', 'shard');
+    final xdg = Platform.environment['XDG_CONFIG_HOME'];
     return p.join(xdg != null && xdg.isNotEmpty ? xdg : p.join(home, '.config'), 'selfhold', 'shard');
   }
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -63,6 +64,9 @@ type Service struct {
 	Log *eventlog.Log
 	// KeyTarget is where InstallKey puts keys (zero: the user's system).
 	KeyTarget keyinstall.Target
+
+	// Uploads and downloads asked for by the app.
+	xfers transfers
 
 	mu    sync.Mutex
 	v     *vault.Vault
@@ -1003,7 +1007,27 @@ func (s *Service) Upload(ctx context.Context, r *pb.UploadRequest) (*pb.UploadRe
 	if err != nil {
 		return nil, toStatus(err)
 	}
+	var total int64
+	for _, u := range ups {
+		total += u.Size
+	}
+	name := ""
+	if len(r.LocalPaths) > 0 {
+		name = filepath.Base(r.LocalPaths[0])
+	}
+	ctx, tr := s.beginTransfer(ctx, pb.Transfer_UPLOAD, name, index.Clean(r.RemoteDir), int32(len(ups)), total)
+	for i := range ups {
+		open := ups[i].Open
+		ups[i].Open = func() (io.ReadCloser, error) {
+			rc, err := open()
+			if err != nil {
+				return nil, err
+			}
+			return countingReader{r: rc, n: &tr.done}, nil
+		}
+	}
 	out, err := e.PutFiles(ctx, ups)
+	s.endTransfer(tr, err)
 	if err != nil {
 		return nil, toStatus(err)
 	}
@@ -1016,7 +1040,45 @@ func (s *Service) Download(ctx context.Context, r *pb.DownloadRequest) (*pb.Empt
 	if err != nil {
 		return nil, err
 	}
-	return &pb.Empty{}, toStatus(e.Download(ctx, r.Path, r.LocalPath))
+	en, err := e.Stat(r.Path)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	ctx, tr := s.beginTransfer(ctx, pb.Transfer_DOWNLOAD, en.Name(), en.Path, 0, 0)
+	err = e.DownloadProgress(ctx, r.Path, r.LocalPath, func(done, total int64) {
+		tr.done.Store(done)
+		tr.total.Store(total)
+	})
+	s.endTransfer(tr, err)
+	return &pb.Empty{}, toStatus(err)
+}
+
+func (s *Service) beginTransfer(ctx context.Context, kind pb.Transfer_Kind, name, path string, files int32, total int64) (context.Context, *transfer) {
+	ctx, tr := s.xfers.begin(ctx, kind, name, path, files, total)
+	s.publish(pb.Event_TRANSFERS_CHANGED, "")
+	return ctx, tr
+}
+
+func (s *Service) endTransfer(tr *transfer, err error) {
+	s.xfers.end(tr, err)
+	s.publish(pb.Event_TRANSFERS_CHANGED, "")
+}
+
+func (s *Service) Transfers(context.Context, *pb.Empty) (*pb.TransfersReply, error) {
+	return &pb.TransfersReply{Transfers: s.xfers.snapshot()}, nil
+}
+
+func (s *Service) CancelTransfer(_ context.Context, r *pb.IdRequest) (*pb.Empty, error) {
+	if !s.xfers.cancel(r.Id) {
+		return nil, status.Error(codes.NotFound, "no such running transfer")
+	}
+	return &pb.Empty{}, nil
+}
+
+func (s *Service) ClearTransfers(context.Context, *pb.Empty) (*pb.Empty, error) {
+	s.xfers.clear()
+	s.publish(pb.Event_TRANSFERS_CHANGED, "")
+	return &pb.Empty{}, nil
 }
 
 func (s *Service) Pin(_ context.Context, r *pb.PathRequest) (*pb.Empty, error) {

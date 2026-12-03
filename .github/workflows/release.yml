@@ -48,6 +48,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: linux-app, path: dist/ }
 
+  macos-app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      # app/macos takes plugins through Swift Package Manager; macFUSE gives the FUSE headers.
+      - run: flutter config --enable-swift-package-manager
+      - run: brew install --cask macfuse
+      - run: make package-mac VERSION=${GITHUB_REF_NAME#v} ENV=prod
+      - name: Package
+        run: |
+          mkdir dist
+          cp builds/packages/shard-${GITHUB_REF_NAME#v}-macos.dmg dist/shard-app-${GITHUB_REF_NAME}-macos.dmg
+          tar -C builds/macos -czf dist/shard-${GITHUB_REF_NAME}-macos-universal.tar.gz shard shardd
+      - uses: actions/upload-artifact@v4
+        with: { name: macos-app, path: dist/ }
+
   android:
     runs-on: ubuntu-latest
     steps:
@@ -86,7 +107,7 @@ jobs:
         with: { name: android, path: dist/ }
 
   release:
-    needs: [core, linux-app, android]
+    needs: [core, linux-app, macos-app, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

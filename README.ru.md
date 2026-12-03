@@ -36,7 +36,7 @@ Reed-Solomon k+m (m=1 работает как RAID 5). Всё шифруется
 - **Файлы по запросу.** Полный список файлов есть всегда; содержимое скачивается при
   чтении, только нужные чанки. Файлы и папки можно закрепить, чтобы они были доступны
   офлайн.
-- **Смонтированная папка** на Linux (FUSE); системный выбор файлов на Android.
+- **Смонтированная папка** на Linux и macOS (FUSE, macFUSE); системный выбор файлов на Android.
 - **Блокировки на запись** между устройствами: файл, открытый на одном устройстве, на
   других открывается только на чтение. Одновременные офлайн-правки превращаются в
   конфликтные копии, а не в потерянные правки.
@@ -194,7 +194,7 @@ Reed-Solomon k+m (m=1 работает как RAID 5). Всё шифруется
 | `core/lock` | lease-блокировки с кворумом |
 | `core/secrets` | сейф паролей: шифрование записей, вывод публичных SSH- и web3-ключей, TOTP, разбор кодов восстановления |
 | `core/engine` | всё вместе: файлы, кэш, пины, синхронизация, repair |
-| `core/mount` | FUSE-монтирование (Linux) |
+| `core/mount` | FUSE-монтирование (Linux, macOS) |
 | `core/rpc` | gRPC-сервис для приложения (`proto/shard.proto`) |
 | `core/connector` | Connector API для других приложений (`proto/connector.proto`, [docs/CONNECTOR.md](docs/CONNECTOR.md)): сопряжение, записи приложений |
 | `cmd/shard` | CLI |
@@ -215,6 +215,8 @@ Reed-Solomon k+m (m=1 работает как RAID 5). Всё шифруется
 - **Flutter** (stable; CI использует версию из `.github/workflows/ci.yml`) для
   приложения. На Linux ещё файлы разработки GTK 3, `clang`, `cmake`, `ninja`,
   `pkg-config` и `libayatana-appindicator3` (значок в трее).
+- **macOS** (`make build-mac`, только на Mac): Xcode с инструментами командной строки и
+  macFUSE (`brew install --cask macfuse`) — заголовки и само монтирование.
 - **Android:** Android SDK и NDK (ищется в `~/Android/Sdk/ndk`, или передайте `NDK=`),
   JDK 17 и `gomobile` / `gobind` (`go install golang.org/x/mobile/cmd/gomobile
   golang.org/x/mobile/cmd/gobind && gomobile init`).
@@ -227,6 +229,8 @@ make build         # builds/shard, builds/shardd (Linux, FUSE 2)
 make build FUSE_TAGS=-tags=fuse3   # если есть libfuse3.so.3
 make build-linux   # десктоп-приложение в builds/linux (shardd рядом)
 make package-linux # пакеты deb, rpm и Arch в builds/packages (PKG=archlinux — только один)
+make build-mac     # приложение для macOS в builds/macos/Shard.app (universal; shardd внутри), на Mac
+make package-mac   # то же как образ диска в builds/packages
 make icons         # перерисовать PNG-иконки из SVG в branding/ (rsvg-convert)
 make aar           # Go-ядро для Android (gomobile AAR)
 make build-apk     # APK для Android (arm64, x86_64) в builds/android; сначала собирает AAR
@@ -240,6 +244,9 @@ make app-test      # flutter analyze + flutter test
 Release-APK подписывается ключом из `app/android/key.properties` или из переменных
 окружения `SHARD_KEYSTORE`, `SHARD_KEYSTORE_PASSWORD`, `SHARD_KEY_ALIAS`, `SHARD_KEY_PASSWORD`;
 без них он подписывается debug-ключом.
+
+Приложение для macOS подписано ad hoc и не нотаризовано: на другом Mac в первый раз откройте его
+через правый клик > «Открыть» или выполните `xattr -dr com.apple.quarantine /Applications/Shard.app`.
 
 ## Быстрый старт (CLI)
 

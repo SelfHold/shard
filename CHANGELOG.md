@@ -8,6 +8,24 @@ Before 1.0.0 the on-storage format and the gRPC API may change between minor ver
 
 ## [Unreleased]
 
+### Added
+
+- **macOS app.** `make build-mac` builds `Shard.app` (arm64 and Intel) with `shardd` inside;
+  `make package-mac` makes a disk image, and releases carry it. The mount needs macFUSE.
+- **Transfer queue.** Uploads and downloads (opening a file on the phone, "Save as",
+  uploading files and folders) show in a pill at the top of the window: how many run and how
+  far they got, or that they are done or failed. A tap opens the list with progress, sizes,
+  errors and a cancel button for each running transfer; the background download of files kept
+  on the device is listed there too. The core keeps the last 20 finished transfers until
+  "Clear finished".
+- **Android: "Save as…" for files.** The system picker asks where to put the file (Downloads,
+  an SD card, another app's storage); the file is downloaded and copied there.
+
+### Fixed
+
+- **Copies of opened files no longer pile up.** Opening a file downloads a copy into the app's
+  cache; it is now removed when the next file is opened and when the app starts.
+
 ## [0.4.1] - 2026-12-02
 
 ### Fixed

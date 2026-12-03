@@ -35,7 +35,7 @@ below).
   per storage. Any m storages can disappear; `repair` rebuilds what is missing.
 - **Files on demand.** The full listing is always there; content is downloaded on read,
   only the chunks you need. Pin files or folders to keep them offline.
-- **Mounted folder** on Linux (FUSE); system file picker on Android.
+- **Mounted folder** on Linux and macOS (FUSE, macFUSE); system file picker on Android.
 - **Write locks** across devices, so a file open on one device is read-only on others.
   Concurrent offline edits become conflict copies, never lost edits.
 - **Password safe** with passwords, SSH keys, GPG keys, web3 keys (Ethereum/EVM, Solana),
@@ -183,7 +183,7 @@ file → FastCDC chunks (~4 MB; small files are packed together)
 | `core/lock` | quorum lease locks |
 | `core/secrets` | password safe: record sealing, SSH and web3 public key derivation, TOTP, recovery code parsing |
 | `core/engine` | all of the above together: files, cache, pins, sync, repair |
-| `core/mount` | FUSE mount (Linux) |
+| `core/mount` | FUSE mount (Linux, macOS) |
 | `core/rpc` | gRPC service for the app (`proto/shard.proto`) |
 | `core/connector` | Connector API for other apps (`proto/connector.proto`, [docs/CONNECTOR.md](docs/CONNECTOR.md)): pairing, app records |
 | `cmd/shard` | CLI |
@@ -204,6 +204,8 @@ Requirements:
 - **Flutter** (stable; CI uses the version in `.github/workflows/ci.yml`) for the app.
   On Linux also the GTK 3 development files, `clang`, `cmake`, `ninja`, `pkg-config`
   and `libayatana-appindicator3` (tray icon).
+- **macOS** (`make build-mac`, on a Mac only): Xcode with its command line tools, and
+  macFUSE (`brew install --cask macfuse`) for the mount headers and the mount itself.
 - **Android:** the Android SDK and NDK (found in `~/Android/Sdk/ndk`, or pass `NDK=`),
   JDK 17, and `gomobile` / `gobind` (`go install golang.org/x/mobile/cmd/gomobile
   golang.org/x/mobile/cmd/gobind && gomobile init`).
@@ -215,6 +217,8 @@ make build         # builds/shard, builds/shardd (Linux, FUSE 2)
 make build FUSE_TAGS=-tags=fuse3   # if libfuse3.so.3 is available
 make build-linux   # desktop app in builds/linux (shardd next to it)
 make package-linux # deb, rpm and Arch packages in builds/packages (PKG=archlinux for one)
+make build-mac     # macOS app in builds/macos/Shard.app (universal; shardd inside), on a Mac
+make package-mac   # the same as a disk image in builds/packages
 make icons         # re-render the PNG icons from the SVGs in branding/ (rsvg-convert)
 make aar           # the Go core for Android (gomobile AAR)
 make build-apk     # Android APKs (arm64, x86_64) in builds/android; builds the AAR first
@@ -228,6 +232,9 @@ make app-test      # flutter analyze + flutter test
 A release APK is signed with the key given in `app/android/key.properties` or in the
 `SHARD_KEYSTORE`, `SHARD_KEYSTORE_PASSWORD`, `SHARD_KEY_ALIAS`, `SHARD_KEY_PASSWORD` environment
 variables; without them it is signed with the debug key.
+
+The macOS app is signed ad hoc, not notarized: on another Mac, open it with right click >
+Open the first time, or run `xattr -dr com.apple.quarantine /Applications/Shard.app`.
 
 ## Quick start (CLI)
 

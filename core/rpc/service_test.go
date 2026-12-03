@@ -96,6 +96,33 @@ func TestSetupFlow(t *testing.T) {
 	if r, err := s.Upload(ctx, &pb.UploadRequest{LocalPaths: []string{local}, RemoteDir: "/docs"}); err != nil || r.Files != 1 {
 		t.Fatalf("upload: %v %v", r, err)
 	}
+	dlDir := filepath.Join(dir, "got")
+	if _, err := s.Download(ctx, &pb.DownloadRequest{Path: "/docs", LocalPath: dlDir}); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dlDir, "report.txt")); string(b) != "hello" {
+		t.Fatalf("downloaded: %q", b)
+	}
+	xs, _ := s.Transfers(ctx, &pb.Empty{})
+	if len(xs.Transfers) != 2 {
+		t.Fatalf("transfers: %v", xs)
+	}
+	dl, up := xs.Transfers[0], xs.Transfers[1] // newest first
+	if dl.Kind != pb.Transfer_DOWNLOAD || dl.State != pb.Transfer_DONE || dl.Name != "docs" || dl.TotalBytes != 5 || dl.DoneBytes != 5 || dl.EndedUnix == 0 {
+		t.Fatalf("download: %v", dl)
+	}
+	if up.Kind != pb.Transfer_UPLOAD || up.State != pb.Transfer_DONE || up.Name != "report.txt" || up.Path != "/docs" || up.Files != 1 || up.TotalBytes != 5 || up.DoneBytes != 5 {
+		t.Fatalf("upload: %v", up)
+	}
+	if _, err := s.Download(ctx, &pb.DownloadRequest{Path: "/nope", LocalPath: dlDir}); status.Code(err) != codes.NotFound {
+		t.Fatalf("missing file: %v", err)
+	}
+	if _, err := s.ClearTransfers(ctx, &pb.Empty{}); err != nil {
+		t.Fatal(err)
+	}
+	if xs, _ = s.Transfers(ctx, &pb.Empty{}); len(xs.Transfers) != 0 {
+		t.Fatalf("after clear: %v", xs)
+	}
 	for i := 0; i < 3; i++ { // every storage holds its own part
 		p := filepath.Join(dir, "store", string(rune('a'+i)))
 		if n := countFiles(p); n == 0 {

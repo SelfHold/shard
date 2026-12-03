@@ -1,4 +1,4 @@
-.PHONY: all test race vet build build-windows build-linux build-apk proto aar app-deps app-test app-run clean package-linux icons
+.PHONY: all test race vet build build-windows build-linux build-mac-core build-mac package-mac build-apk proto aar app-deps app-test app-run clean package-linux icons
 
 # Every build output lands in builds/ at the repo root.
 BIN := builds
@@ -12,7 +12,12 @@ STAMP := $(shell date +%m%d.%H%M%S)
 BUILD_ID := $(SHA)-$(STAMP)
 DEFINES := --dart-define=APP_VERSION=$(VERSION) --dart-define=BUILD_SHA=$(SHA) --dart-define=BUILD_ID=$(BUILD_ID) --dart-define=ENV=$(or $(ENV),dev)
 GO_LDFLAGS := -X github.com/SelfHold/shard/core/rpc.Version=$(VERSION) -X github.com/SelfHold/shard/core/rpc.Build=$(BUILD_ID)
-NDK ?= $(lastword $(sort $(wildcard $(HOME)/Android/Sdk/ndk/*)))
+# Android SDK and Go tools (gomobile, gobind, protoc-gen-go) without shell
+# setup: the SDK defaults to ~/Android/Sdk, and Go's bin dir joins PATH.
+ANDROID_HOME ?= $(HOME)/Android/Sdk
+export ANDROID_HOME
+export PATH := $(shell go env GOPATH)/bin:$(PATH)
+NDK ?= $(lastword $(sort $(wildcard $(ANDROID_HOME)/ndk/*)))
 PROTOC_DART := $(HOME)/.pub-cache/bin/protoc-gen-dart
 
 # Test runs are capped at 1 GB and run one at a time. CI runners have no
@@ -81,6 +86,35 @@ icons:
 build-windows:
 	GOOS=windows GOARCH=amd64 go build -ldflags '$(GO_LDFLAGS)' -o $(BIN)/windows/ ./cmd/shard ./cmd/shardd
 
+# macOS app; runs on a Mac only (Xcode; macFUSE for the mount: brew install --cask macfuse).
+# build-mac-core: universal (arm64 + x86_64) builds/macos/shard and shardd.
+# shardd goes into Shard.app/Contents/MacOS next to the app binary, where the
+# app looks for it, and the bundle is signed again (ad hoc) after that.
+MAC_APP := $(BIN)/macos/Shard.app
+build-mac-core:
+	@test "$$(uname -s)" = Darwin || { echo "build-mac runs on macOS (flutter build macos needs Xcode)"; exit 1; }
+	for a in arm64 amd64; do \
+		CGO_ENABLED=1 GOOS=darwin GOARCH=$$a go build -ldflags '$(GO_LDFLAGS)' -o $(BIN)/macos/$$a/ ./cmd/shard ./cmd/shardd || exit 1; \
+	done
+	for b in shard shardd; do lipo -create -output $(BIN)/macos/$$b $(BIN)/macos/arm64/$$b $(BIN)/macos/amd64/$$b || exit 1; done
+	rm -rf $(BIN)/macos/arm64 $(BIN)/macos/amd64
+
+build-mac: build-mac-core app-deps
+	cd app && flutter build macos --release $(DEFINES)
+	rm -rf $(MAC_APP) && ditto app/build/macos/Build/Products/Release/Shard.app $(MAC_APP)
+	cp $(BIN)/macos/shardd $(MAC_APP)/Contents/MacOS/
+	codesign --force --sign - $(MAC_APP)/Contents/MacOS/shardd
+	codesign --force --sign - --preserve-metadata=entitlements,flags $(MAC_APP)
+	@echo "app: $(MAC_APP)"
+
+# A disk image with the app and an Applications link, in $(BIN)/packages/.
+package-mac: build-mac
+	rm -rf $(BIN)/dmg && mkdir -p $(BIN)/dmg $(BIN)/packages
+	ditto $(MAC_APP) $(BIN)/dmg/Shard.app
+	ln -s /Applications $(BIN)/dmg/Applications
+	hdiutil create -volname Shard -srcfolder $(BIN)/dmg -ov -format UDZO $(BIN)/packages/shard-$(VERSION)-macos.dmg
+	rm -rf $(BIN)/dmg
+
 # Go and Dart code from proto/shard.proto (protoc-gen-go, -go-grpc and
 # "dart pub global activate protoc_plugin"), Go code from proto/connector.proto
 # (the API for connected apps; apps generate their own clients from it).
@@ -95,8 +129,9 @@ proto:
 		--go-grpc_out=core/connector/pb --go-grpc_opt=paths=source_relative \
 		proto/connector.proto
 
-# The core for Android (gomobile, NDK from ~/Android/Sdk/ndk).
+# The core for Android (gomobile, NDK from $(ANDROID_HOME)/ndk).
 aar:
+	mkdir -p app/android/app/libs
 	ANDROID_NDK_HOME=$(NDK) gomobile bind -target=android/arm64,android/amd64 -androidapi 26 \
 		-javapkg dev.selfhold.shard -ldflags='-s -w $(GO_LDFLAGS)' -o app/android/app/libs/shard.aar ./mobilebind
 

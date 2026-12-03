@@ -14,6 +14,7 @@ import '../apps/apps_card.dart';
 import '../common/hm.dart';
 import '../core/core_cubit.dart';
 import '../files/files_screen.dart';
+import '../files/transfers.dart';
 import '../log/log_screen.dart';
 import '../maintenance/maintenance_screen.dart';
 import '../secrets/secrets_screen.dart';
@@ -133,7 +134,7 @@ class _AppShellState extends State<AppShell> {
           bottom: false,
           child: Column(
             children: [
-              _MobileHeader(online: core.online, syncing: core.opening),
+              _MobileHeader(online: core.online, syncing: core.opening, unlocked: unlocked),
               Expanded(child: body),
             ],
           ),
@@ -229,6 +230,8 @@ class _Header extends StatelessWidget {
           Text('Shard', style: HmText.logo),
           const Spacer(),
           if (section != null) ...[
+            const TransfersPill(),
+            const SizedBox(width: 12),
             for (final s in [Section.files, Section.secrets, Section.storages, Section.maintenance, Section.log]) ...[
               _NavLink(label: s.label, active: section == s, onTap: () => onGo(s)),
               const SizedBox(width: 12),
@@ -361,9 +364,10 @@ class _NavLinkState extends State<_NavLink> {
 
 /// Phone header: logo and a live connection dot.
 class _MobileHeader extends StatelessWidget {
-  const _MobileHeader({required this.online, required this.syncing});
+  const _MobileHeader({required this.online, required this.syncing, required this.unlocked});
 
   final bool online;
+  final bool unlocked;
 
   /// Connecting to the storages after unlock.
   final bool syncing;
@@ -381,6 +385,7 @@ class _MobileHeader extends StatelessWidget {
         children: [
           Text('Shard', style: HmText.logo.copyWith(fontSize: 18)),
           const Spacer(),
+          if (unlocked) ...[const TransfersPill(), const SizedBox(width: 10)],
           HmDot(ok: online && !syncing, label: syncing ? tr('Syncing', 'Синхронизация') : (online ? tr('Online', 'В сети') : tr('Offline', 'Не в сети'))),
           // On a narrow desktop window the window buttons take this place.
           if (!DesktopWindow.supported) ...[

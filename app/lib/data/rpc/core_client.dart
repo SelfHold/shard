@@ -31,6 +31,9 @@ class CoreClient {
   Future<void> close() => _channel.shutdown();
 }
 
+/// The call failed because it was cancelled (e.g. from the transfer list).
+bool isCancelled(Object e) => e is GrpcError && e.code == StatusCode.cancelled;
+
 /// A short human message for a failed call.
 String errorText(Object e) {
   if (e is GrpcError) {

@@ -55,6 +55,11 @@ service Shard {
   rpc Rename(RenameRequest) returns (Empty);
   rpc Upload(UploadRequest) returns (UploadReply);
   rpc Download(DownloadRequest) returns (Empty);
+  // Uploads and downloads of this app: running ones with progress, then the
+  // last finished ones. TRANSFERS_CHANGED tells when one starts or ends.
+  rpc Transfers(Empty) returns (TransfersReply);
+  rpc CancelTransfer(IdRequest) returns (Empty); // its Upload/Download fails with CANCELLED
+  rpc ClearTransfers(Empty) returns (Empty);     // forgets the finished ones
 
   // Keeping files on this device.
   rpc Pin(PathRequest) returns (Empty); // downloads in the background, see StatusReply.pinning
@@ -357,6 +362,36 @@ message DownloadRequest {
   string local_path = 2;
 }
 
+message Transfer {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    DOWNLOAD = 1;
+    UPLOAD = 2;
+  }
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    RUNNING = 1;
+    DONE = 2;
+    FAILED = 3;
+    CANCELLED = 4;
+  }
+  string id = 1;
+  Kind kind = 2;
+  State state = 3;
+  string name = 4;  // file or folder name (several uploads: the first one)
+  string path = 5;  // in the vault: the file, or the folder uploaded to
+  int32 files = 6;
+  int64 total_bytes = 7;
+  int64 done_bytes = 8; // uploads: read so far; storing may take a bit longer
+  int64 started_unix = 9;
+  int64 ended_unix = 10; // 0 while running
+  string error = 11;
+}
+
+message TransfersReply {
+  repeated Transfer transfers = 1; // newest first
+}
+
 message LockInfo {
   string path = 6;
   bool locked = 1;
@@ -412,6 +447,7 @@ message Event {
     SYNC_ERROR = 4;
     SECRETS_CHANGED = 5; // password safe changed (this device; others: TREE_CHANGED)
     APPS_CHANGED = 6;    // a pairing request came or was answered, a pairing changed
+    TRANSFERS_CHANGED = 7; // an upload or download started or ended
   }
   Kind kind = 1;
   string message = 2;

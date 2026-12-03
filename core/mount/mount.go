@@ -1,8 +1,8 @@
 //go:build !android
 
-// Package mount shows the vault as a folder (FUSE on Linux, WinFsp on
-// Windows) through cgofuse. Listing needs only the index; file content is
-// downloaded when it is read. Opening a file for writing takes the vault
+// Package mount shows the vault as a folder (FUSE on Linux, macFUSE on
+// macOS, WinFsp on Windows) through cgofuse. Listing needs only the index;
+// file content is downloaded when it is read. Opening a file for writing takes the vault
 // write lock: if another device has the file open, the open fails with
 // EACCES and editors fall back to read-only. Writes go to a local staging
 // file. When the last handle is closed the file is queued on disk and
@@ -21,6 +21,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -114,9 +115,18 @@ func Mount(f *FS, dir string, opts ...string) (*fuse.FileSystemHost, <-chan bool
 				done <- false
 			}
 		}()
-		done <- host.Mount(dir, append([]string{"-o", "fsname=shard,subtype=shard"}, opts...))
+		done <- host.Mount(dir, append([]string{"-o", mountOptions()}, opts...))
 	}()
 	return host, done
+}
+
+// mountOptions names the file system; macFUSE has no subtype but shows a
+// volume name in Finder.
+func mountOptions() string {
+	if runtime.GOOS == "darwin" {
+		return "fsname=shard,volname=Shard"
+	}
+	return "fsname=shard,subtype=shard"
 }
 
 func ctx() context.Context { return context.Background() }

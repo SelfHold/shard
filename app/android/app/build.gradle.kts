@@ -27,10 +27,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     // IShardConnector (ConnectorService, the Connector API for other apps).
     buildFeatures {
         aidl = true
@@ -60,6 +56,12 @@ android {
         release {
             signingConfig = signingConfigs.getByName(if (releaseStore != null) "release" else "debug")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

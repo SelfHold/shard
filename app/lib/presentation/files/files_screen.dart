@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/format.dart';
@@ -14,6 +13,7 @@ import '../../core/i18n.dart';
 import '../../core/theme/colors.dart';
 import '../../core/theme/layout.dart';
 import '../../core/theme/typography.dart';
+import '../../data/local_copies.dart';
 import '../../data/rpc/core_client.dart';
 import '../../data/rpc/gen/shard.pbgrpc.dart' as pb;
 import '../common/hm.dart';
@@ -115,7 +115,7 @@ class _FilesScreenState extends State<FilesScreen> {
         await _load(quiet: true);
       }
     } catch (e) {
-      Toasts.error(tr('Error', 'Ошибка'), errorText(e));
+      if (!isCancelled(e)) Toasts.error(tr('Error', 'Ошибка'), errorText(e));
     }
   }
 
@@ -137,7 +137,7 @@ class _FilesScreenState extends State<FilesScreen> {
       _core.touched();
       await _load(quiet: true);
     } catch (e) {
-      Toasts.error(tr('Upload failed', 'Загрузка не удалась'), errorText(e));
+      if (!isCancelled(e)) Toasts.error(tr('Upload failed', 'Загрузка не удалась'), errorText(e));
     } finally {
       if (mounted) setState(() => _uploading = false);
     }
@@ -152,10 +152,7 @@ class _FilesScreenState extends State<FilesScreen> {
   Future<void> _rename(pb.Entry e) async {
     final name = await _askName(context, title: tr('Rename', 'Переименовать'), action: tr('Save', 'Сохранить'), initial: e.name);
     if (name == null || name == e.name) return;
-    await _run(
-      tr('Renamed', 'Переименовано'),
-      () => _core.api.rename(pb.RenameRequest(from: e.path, to: p.posix.join(p.posix.dirname(e.path), name))),
-    );
+    await _run(tr('Renamed', 'Переименовано'), () => _core.api.rename(pb.RenameRequest(from: e.path, to: p.posix.join(p.posix.dirname(e.path), name))));
   }
 
   Future<void> _remove(pb.Entry e) async {
@@ -163,10 +160,7 @@ class _FilesScreenState extends State<FilesScreen> {
       context,
       title: e.dir ? tr('Delete folder?', 'Удалить папку?') : tr('Delete file?', 'Удалить файл?'),
       message: e.dir
-          ? tr(
-              '“${e.name}” and everything in it will be deleted on all devices.',
-              '«${e.name}» и всё внутри будут удалены на всех устройствах.',
-            )
+          ? tr('“${e.name}” and everything in it will be deleted on all devices.', '«${e.name}» и всё внутри будут удалены на всех устройствах.')
           : tr('“${e.name}” will be deleted on all devices.', '«${e.name}» будет удалён на всех устройствах.'),
       action: tr('Delete', 'Удалить'),
       destructive: true,
@@ -187,10 +181,7 @@ class _FilesScreenState extends State<FilesScreen> {
     final ok = await confirm(
       context,
       title: tr('Keep this version?', 'Оставить эту версию?'),
-      message: tr(
-        '“${p.posix.basename(e.conflictOf)}” will be replaced with this copy.',
-        '«${p.posix.basename(e.conflictOf)}» будет заменён этой копией.',
-      ),
+      message: tr('“${p.posix.basename(e.conflictOf)}” will be replaced with this copy.', '«${p.posix.basename(e.conflictOf)}» будет заменён этой копией.'),
       action: tr('Keep', 'Оставить'),
     );
     if (!ok) return;
@@ -203,11 +194,37 @@ class _FilesScreenState extends State<FilesScreen> {
   }
 
   Future<void> _saveAs(pb.Entry e) async {
+    if (Platform.isAndroid) return _saveAsAndroid(e);
     final dst = e.dir
         ? await FilePicker.platform.getDirectoryPath(dialogTitle: tr('Save to', 'Куда сохранить'))
         : await FilePicker.platform.saveFile(dialogTitle: tr('Save as', 'Сохранить как'), fileName: e.name);
     if (dst == null) return;
     await _run(tr('Saved', 'Сохранено'), () => _core.api.download(pb.DownloadRequest(path: e.path, localPath: dst)), reload: false);
+  }
+
+  /// Android: the system picker gives a document, the file is downloaded to
+  /// the cache and copied there. Folders are not offered.
+  Future<void> _saveAsAndroid(pb.Entry e) async {
+    final String? uri;
+    try {
+      uri = await LocalCopies.pickSaveTarget(e.name);
+    } catch (err) {
+      Toasts.error(tr('Could not save', 'Не удалось сохранить'), errorText(err));
+      return;
+    }
+    if (uri == null) return;
+    String? local;
+    try {
+      Toasts.show(tr('Downloading…', 'Скачивание…'), detail: tr('${e.name}: progress is at the top', '${e.name}: ход — вверху'));
+      local = await LocalCopies.forSave(e.name, (path) => _core.api.download(pb.DownloadRequest(path: e.path, localPath: path)));
+      await LocalCopies.writeTo(uri, local);
+      Toasts.success(tr('Saved', 'Сохранено'), e.name);
+    } catch (err) {
+      unawaited(LocalCopies.discard(uri).catchError((_) {}));
+      if (!isCancelled(err)) Toasts.error(tr('Could not save', 'Не удалось сохранить'), errorText(err));
+    } finally {
+      if (local != null) unawaited(File(local).delete().then((_) {}, onError: (_) {}));
+    }
   }
 
   /// Opens a file in its app. On desktops with a mounted folder the file is
@@ -221,15 +238,15 @@ class _FilesScreenState extends State<FilesScreen> {
         if (!await launchUrl(Uri.file(local))) throw tr('no app for this file', 'нет приложения для этого файла');
         return;
       }
-      final tmp = Directory(p.join((await getTemporaryDirectory()).path, 'shard-open'));
-      await tmp.create(recursive: true);
-      final local = p.join(tmp.path, e.name);
-      Toasts.show(tr('Downloading…', 'Скачивание…'), detail: e.name);
-      await _core.api.download(pb.DownloadRequest(path: e.path, localPath: local));
+      Toasts.show(
+        tr('Downloading…', 'Скачивание…'),
+        detail: tr('${e.name}: it opens when downloaded; progress is at the top', '${e.name}: откроется после скачивания; ход — вверху'),
+      );
+      final local = await LocalCopies.forOpen(e.name, (path) => _core.api.download(pb.DownloadRequest(path: e.path, localPath: path)));
       final r = await OpenFilex.open(local);
       if (r.type != ResultType.done) throw r.message;
     } catch (err) {
-      Toasts.error(tr('Could not open', 'Не удалось открыть'), errorText(err));
+      if (!isCancelled(err)) Toasts.error(tr('Could not open', 'Не удалось открыть'), errorText(err));
     }
   }
 
@@ -295,19 +312,9 @@ class _FilesScreenState extends State<FilesScreen> {
               onSubmitted: _search,
             ),
             controls: [
-              HmButton(
-                tr('Upload', 'Загрузить'),
-                variant: HmVariant.primary,
-                icon: Icons.upload_outlined,
-                loading: _uploading,
-                onPressed: _upload,
-              ),
+              HmButton(tr('Upload', 'Загрузить'), variant: HmVariant.primary, icon: Icons.upload_outlined, loading: _uploading, onPressed: _upload),
               if (!Platform.isAndroid)
-                HmButton(
-                  tr('Folder', 'Папку'),
-                  icon: Icons.drive_folder_upload_outlined,
-                  onPressed: _uploading ? null : () => _upload(folder: true),
-                ),
+                HmButton(tr('Folder', 'Папку'), icon: Icons.drive_folder_upload_outlined, onPressed: _uploading ? null : () => _upload(folder: true)),
               HmButton(tr('New folder', 'Новая папка'), icon: Icons.create_new_folder_outlined, onPressed: _mkdir),
             ],
             onRefresh: () => _load(),
@@ -335,13 +342,7 @@ class _FilesScreenState extends State<FilesScreen> {
                 sortKey: (e) => e.mtimeUnix.toInt(),
                 cell: (e) => Text(formatTime(e.mtimeUnix)),
               ),
-              HmColumn(
-                label: tr('Device', 'Устройство'),
-                flex: 2,
-                minWidth: 110,
-                mobile: false,
-                cell: (e) => Text(devices[e.device] ?? '—'),
-              ),
+              HmColumn(label: tr('Device', 'Устройство'), flex: 2, minWidth: 110, mobile: false, cell: (e) => Text(devices[e.device] ?? '—')),
               HmColumn(
                 label: tr('Status', 'Состояние'),
                 flex: 3,
@@ -352,34 +353,17 @@ class _FilesScreenState extends State<FilesScreen> {
             ],
             actions: (e) => [
               if (e.conflictOf.isNotEmpty)
-                HmActionButton(
-                  icon: Icons.check,
-                  label: tr('Keep this version', 'Оставить эту версию'),
-                  kind: HmAction.success,
-                  onPressed: () => _keep(e),
-                ),
+                HmActionButton(icon: Icons.check, label: tr('Keep this version', 'Оставить эту версию'), kind: HmAction.success, onPressed: () => _keep(e)),
               HmActionButton(
                 icon: e.pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                label: e.pinned
-                    ? tr('Don’t keep on this device', 'Не хранить на устройстве')
-                    : tr('Keep on this device', 'Хранить на устройстве'),
+                label: e.pinned ? tr('Don’t keep on this device', 'Не хранить на устройстве') : tr('Keep on this device', 'Хранить на устройстве'),
                 kind: e.pinned ? HmAction.edit : HmAction.neutral,
                 onPressed: () => _pin(e),
               ),
-              if (!Platform.isAndroid)
-                HmActionButton(
-                  icon: Icons.download_outlined,
-                  label: tr('Save as…', 'Сохранить как…'),
-                  kind: HmAction.neutral,
-                  onPressed: () => _saveAs(e),
-                ),
+              if (!Platform.isAndroid || !e.dir)
+                HmActionButton(icon: Icons.download_outlined, label: tr('Save as…', 'Сохранить как…'), kind: HmAction.neutral, onPressed: () => _saveAs(e)),
               HmActionButton(icon: Icons.edit_outlined, label: tr('Rename', 'Переименовать'), onPressed: () => _rename(e)),
-              HmActionButton(
-                icon: Icons.delete_outline,
-                label: tr('Delete', 'Удалить'),
-                kind: HmAction.delete,
-                onPressed: () => _remove(e),
-              ),
+              HmActionButton(icon: Icons.delete_outline, label: tr('Delete', 'Удалить'), kind: HmAction.delete, onPressed: () => _remove(e)),
             ],
           ),
           if (hm.mobile) const SizedBox(height: 8),
@@ -514,8 +498,7 @@ class _StateCell extends StatelessWidget {
           tone: HmTone.warning,
           icon: Icons.lock_outline,
         ),
-      if (!e.dir)
-        HmBadge(e.local ? tr('on device', 'на устройстве') : tr('in cloud', 'в облаке'), tone: e.local ? HmTone.ok : HmTone.neutral),
+      if (!e.dir) HmBadge(e.local ? tr('on device', 'на устройстве') : tr('in cloud', 'в облаке'), tone: e.local ? HmTone.ok : HmTone.neutral),
       if (e.pinned) HmBadge(tr('pinned', 'закреплён'), tone: HmTone.accent),
     ];
     if (badges.isEmpty) return const SizedBox.shrink();
@@ -544,10 +527,7 @@ class _DetailsState extends State<_Details> {
         .read<CoreCubit>()
         .api
         .lockHolder(pb.PathRequest(path: widget.entry.path))
-        .then(
-          (l) => mounted ? setState(() => _lock = l) : null,
-          onError: (Object e) => mounted ? setState(() => _lockError = errorText(e)) : null,
-        );
+        .then((l) => mounted ? setState(() => _lock = l) : null, onError: (Object e) => mounted ? setState(() => _lockError = errorText(e)) : null);
   }
 
   @override
@@ -574,9 +554,7 @@ class _DetailsState extends State<_Details> {
         HmField(
           tr('Storage', 'Хранение'),
           Text(
-            e.local
-                ? tr('fully on this device', 'целиком на этом устройстве')
-                : tr('in the cloud, downloaded on open', 'в облаке, скачивается при открытии'),
+            e.local ? tr('fully on this device', 'целиком на этом устройстве') : tr('in the cloud, downloaded on open', 'в облаке, скачивается при открытии'),
           ),
         ),
         HmField(tr('Pinned', 'Закреплён'), Text(e.pinned ? tr('yes', 'да') : tr('no', 'нет'))),
@@ -587,11 +565,7 @@ class _DetailsState extends State<_Details> {
               : lock.locked
               ? Row(
                   children: [
-                    HmBadge(
-                      lock.mine ? tr('open here', 'открыт здесь') : tr('open', 'открыт'),
-                      tone: HmTone.warning,
-                      icon: Icons.lock_outline,
-                    ),
+                    HmBadge(lock.mine ? tr('open here', 'открыт здесь') : tr('open', 'открыт'), tone: HmTone.warning, icon: Icons.lock_outline),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(

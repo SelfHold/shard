@@ -5,6 +5,7 @@
 #                                      Android legacy launcher icons
 #   shard_icon_{fore,back}ground.svg -> Android adaptive launcher icon layers (API 26+)
 #   shard_tray.svg (if present)      -> app/assets/tray/tray.png
+# shard_icon.svg also fills the macOS app icon set (app/macos/.../AppIcon.appiconset).
 # Linux packages install shard_icon.svg itself as the scalable hicolor icon.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,4 +33,11 @@ for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   render "${APP}_icon_foreground.svg" "$(px 108)" "$RES/mipmap-$name/ic_launcher_foreground.png"
   render "${APP}_icon_background.svg" "$(px 108)" "$RES/mipmap-$name/ic_launcher_background.png"
 done
+# macOS: the app icon set of the Xcode project.
+MAC=app/macos/Runner/Assets.xcassets/AppIcon.appiconset
+if [[ -d "$MAC" ]]; then
+  for s in 16 32 64 128 256 512 1024; do
+    render "${APP}_icon.svg" "$s" "$MAC/app_icon_$s.png"
+  done
+fi
 echo "icons rendered from branding/"

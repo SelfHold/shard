@@ -9,9 +9,14 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterFragmentActivity() {
     private val worker = Executors.newSingleThreadExecutor()
 
+    // Created with the activity: it registers for activity results, which
+    // must happen before the activity starts.
+    private val saveFile = SaveFile(this)
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.shard/biometric").setMethodCallHandler(Biometric(this))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.shard/save").setMethodCallHandler(saveFile)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.selfhold.shard/core").setMethodCallHandler { call, result ->
             when (call.method) {
                 // Starts the core (if needed) and returns where the UI connects.

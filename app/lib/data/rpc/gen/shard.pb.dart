@@ -2857,6 +2857,237 @@ class DownloadRequest extends $pb.GeneratedMessage {
   void clearLocalPath() => $_clearField(2);
 }
 
+class Transfer extends $pb.GeneratedMessage {
+  factory Transfer({
+    $core.String? id,
+    Transfer_Kind? kind,
+    Transfer_State? state,
+    $core.String? name,
+    $core.String? path,
+    $core.int? files,
+    $fixnum.Int64? totalBytes,
+    $fixnum.Int64? doneBytes,
+    $fixnum.Int64? startedUnix,
+    $fixnum.Int64? endedUnix,
+    $core.String? error,
+  }) {
+    final result = Transfer._();
+    if (id != null) result.id = id;
+    if (kind != null) result.kind = kind;
+    if (state != null) result.state = state;
+    if (name != null) result.name = name;
+    if (path != null) result.path = path;
+    if (files != null) result.files = files;
+    if (totalBytes != null) result.totalBytes = totalBytes;
+    if (doneBytes != null) result.doneBytes = doneBytes;
+    if (startedUnix != null) result.startedUnix = startedUnix;
+    if (endedUnix != null) result.endedUnix = endedUnix;
+    if (error != null) result.error = error;
+    return result;
+  }
+
+  Transfer._();
+
+  factory Transfer.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Transfer()..mergeFromBuffer(data, registry);
+  factory Transfer.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      Transfer()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'Transfer',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: Transfer.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aE<Transfer_Kind>(2, _omitFieldNames ? '' : 'kind',
+        enumValues: Transfer_Kind.values)
+    ..aE<Transfer_State>(3, _omitFieldNames ? '' : 'state',
+        enumValues: Transfer_State.values)
+    ..aOS(4, _omitFieldNames ? '' : 'name')
+    ..aOS(5, _omitFieldNames ? '' : 'path')
+    ..aI(6, _omitFieldNames ? '' : 'files')
+    ..aInt64(7, _omitFieldNames ? '' : 'totalBytes')
+    ..aInt64(8, _omitFieldNames ? '' : 'doneBytes')
+    ..aInt64(9, _omitFieldNames ? '' : 'startedUnix')
+    ..aInt64(10, _omitFieldNames ? '' : 'endedUnix')
+    ..aOS(11, _omitFieldNames ? '' : 'error')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Transfer clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  Transfer copyWith(void Function(Transfer) updates) =>
+      super.copyWith((message) => updates(message as Transfer)) as Transfer;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use Transfer() / Transfer.new instead')
+  static Transfer create() => Transfer._();
+  static $pb.GeneratedMessage $_createMessage() => Transfer._();
+  @$core.override
+  Transfer createEmptyInstance() => Transfer._();
+  @$core.pragma('dart2js:noInline')
+  static Transfer getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<Transfer>(Transfer.$_createMessage);
+  static Transfer? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $core.String get id => $_getSZ(0);
+  @$pb.TagNumber(1)
+  set id($core.String value) => $_setString(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasId() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearId() => $_clearField(1);
+
+  @$pb.TagNumber(2)
+  Transfer_Kind get kind => $_getN(1);
+  @$pb.TagNumber(2)
+  set kind(Transfer_Kind value) => $_setField(2, value);
+  @$pb.TagNumber(2)
+  $core.bool hasKind() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearKind() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  Transfer_State get state => $_getN(2);
+  @$pb.TagNumber(3)
+  set state(Transfer_State value) => $_setField(3, value);
+  @$pb.TagNumber(3)
+  $core.bool hasState() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearState() => $_clearField(3);
+
+  @$pb.TagNumber(4)
+  $core.String get name => $_getSZ(3);
+  @$pb.TagNumber(4)
+  set name($core.String value) => $_setString(3, value);
+  @$pb.TagNumber(4)
+  $core.bool hasName() => $_has(3);
+  @$pb.TagNumber(4)
+  void clearName() => $_clearField(4);
+
+  @$pb.TagNumber(5)
+  $core.String get path => $_getSZ(4);
+  @$pb.TagNumber(5)
+  set path($core.String value) => $_setString(4, value);
+  @$pb.TagNumber(5)
+  $core.bool hasPath() => $_has(4);
+  @$pb.TagNumber(5)
+  void clearPath() => $_clearField(5);
+
+  @$pb.TagNumber(6)
+  $core.int get files => $_getIZ(5);
+  @$pb.TagNumber(6)
+  set files($core.int value) => $_setSignedInt32(5, value);
+  @$pb.TagNumber(6)
+  $core.bool hasFiles() => $_has(5);
+  @$pb.TagNumber(6)
+  void clearFiles() => $_clearField(6);
+
+  @$pb.TagNumber(7)
+  $fixnum.Int64 get totalBytes => $_getI64(6);
+  @$pb.TagNumber(7)
+  set totalBytes($fixnum.Int64 value) => $_setInt64(6, value);
+  @$pb.TagNumber(7)
+  $core.bool hasTotalBytes() => $_has(6);
+  @$pb.TagNumber(7)
+  void clearTotalBytes() => $_clearField(7);
+
+  @$pb.TagNumber(8)
+  $fixnum.Int64 get doneBytes => $_getI64(7);
+  @$pb.TagNumber(8)
+  set doneBytes($fixnum.Int64 value) => $_setInt64(7, value);
+  @$pb.TagNumber(8)
+  $core.bool hasDoneBytes() => $_has(7);
+  @$pb.TagNumber(8)
+  void clearDoneBytes() => $_clearField(8);
+
+  @$pb.TagNumber(9)
+  $fixnum.Int64 get startedUnix => $_getI64(8);
+  @$pb.TagNumber(9)
+  set startedUnix($fixnum.Int64 value) => $_setInt64(8, value);
+  @$pb.TagNumber(9)
+  $core.bool hasStartedUnix() => $_has(8);
+  @$pb.TagNumber(9)
+  void clearStartedUnix() => $_clearField(9);
+
+  @$pb.TagNumber(10)
+  $fixnum.Int64 get endedUnix => $_getI64(9);
+  @$pb.TagNumber(10)
+  set endedUnix($fixnum.Int64 value) => $_setInt64(9, value);
+  @$pb.TagNumber(10)
+  $core.bool hasEndedUnix() => $_has(9);
+  @$pb.TagNumber(10)
+  void clearEndedUnix() => $_clearField(10);
+
+  @$pb.TagNumber(11)
+  $core.String get error => $_getSZ(10);
+  @$pb.TagNumber(11)
+  set error($core.String value) => $_setString(10, value);
+  @$pb.TagNumber(11)
+  $core.bool hasError() => $_has(10);
+  @$pb.TagNumber(11)
+  void clearError() => $_clearField(11);
+}
+
+class TransfersReply extends $pb.GeneratedMessage {
+  factory TransfersReply({
+    $core.Iterable<Transfer>? transfers,
+  }) {
+    final result = TransfersReply._();
+    if (transfers != null) result.transfers.addAll(transfers);
+    return result;
+  }
+
+  TransfersReply._();
+
+  factory TransfersReply.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TransfersReply()..mergeFromBuffer(data, registry);
+  factory TransfersReply.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      TransfersReply()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'TransfersReply',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: TransfersReply.$_createMessage)
+    ..pPM<Transfer>(1, _omitFieldNames ? '' : 'transfers',
+        subBuilder: Transfer.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TransfersReply clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  TransfersReply copyWith(void Function(TransfersReply) updates) =>
+      super.copyWith((message) => updates(message as TransfersReply))
+          as TransfersReply;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use TransfersReply() / TransfersReply.new instead')
+  static TransfersReply create() => TransfersReply._();
+  static $pb.GeneratedMessage $_createMessage() => TransfersReply._();
+  @$core.override
+  TransfersReply createEmptyInstance() => TransfersReply._();
+  @$core.pragma('dart2js:noInline')
+  static TransfersReply getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<TransfersReply>(
+          TransfersReply.$_createMessage);
+  static TransfersReply? _defaultInstance;
+
+  @$pb.TagNumber(1)
+  $pb.PbList<Transfer> get transfers => $_getList(0);
+}
+
 class LockInfo extends $pb.GeneratedMessage {
   factory LockInfo({
     $core.bool? locked,

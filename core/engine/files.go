@@ -30,6 +30,7 @@ type Upload struct {
 	Open    func() (io.ReadCloser, error)
 	ModTime time.Time
 	Mode    uint32
+	Size    int64 // as known before reading; only for progress
 }
 
 // UploadBytes is a convenience Upload for in-memory content.

@@ -23,6 +23,7 @@ class CoreState extends Equatable {
     this.syncError,
     this.lastSync,
     this.stopped = false,
+    this.transfers = const [],
   });
 
   final Conn conn;
@@ -38,6 +39,13 @@ class CoreState extends Equatable {
 
   /// The user stopped the background service: no automatic reconnect.
   final bool stopped;
+
+  /// Uploads and downloads: running ones with progress, then finished ones;
+  /// newest first.
+  final List<pb.Transfer> transfers;
+
+  /// Something is being moved now: a transfer runs or pinned files download.
+  bool get moving => transfers.any((t) => t.state == pb.Transfer_State.RUNNING) || (status?.pinning ?? false);
 
   bool get unlocked => state?.unlocked ?? false;
 
@@ -59,6 +67,7 @@ class CoreState extends Equatable {
     String? syncError,
     DateTime? lastSync,
     bool? stopped,
+    List<pb.Transfer>? transfers,
     bool clearError = false,
     bool clearStatus = false,
   }) => CoreState(
@@ -73,10 +82,11 @@ class CoreState extends Equatable {
     syncError: syncOk == true ? null : syncError ?? this.syncError,
     lastSync: lastSync ?? this.lastSync,
     stopped: stopped ?? this.stopped,
+    transfers: transfers ?? this.transfers,
   );
 
   @override
-  List<Object?> get props => [conn, state, status, error, treeRev, secretsRev, appsRev, syncOk, syncError, lastSync, stopped];
+  List<Object?> get props => [conn, state, status, error, treeRev, secretsRev, appsRev, syncOk, syncError, lastSync, stopped, transfers];
 }
 
 /// The connection to the core and what every screen needs to know.
@@ -87,6 +97,8 @@ class CoreCubit extends Cubit<CoreState> {
   CoreClient? _client;
   StreamSubscription<pb.Event>? _events;
   Timer? _statusTimer;
+  Timer? _transfersTimer;
+  int _polls = 0;
 
   pb.ShardClient get api {
     final c = _client;
@@ -103,6 +115,7 @@ class CoreCubit extends Cubit<CoreState> {
       emit(state.copyWith(conn: Conn.ready, state: st, clearError: true));
       _watch();
       if (st.unlocked) unawaited(refreshStatus());
+      unawaited(refreshTransfers());
     } catch (e) {
       emit(state.copyWith(conn: Conn.failed, error: errorText(e)));
     }
@@ -121,6 +134,8 @@ class CoreCubit extends Cubit<CoreState> {
                 emit(state.copyWith(secretsRev: state.secretsRev + 1));
               case pb.Event_Kind.APPS_CHANGED:
                 emit(state.copyWith(appsRev: state.appsRev + 1));
+              case pb.Event_Kind.TRANSFERS_CHANGED:
+                unawaited(refreshTransfers());
               case pb.Event_Kind.STATE_CHANGED:
                 unawaited(refreshState());
               case pb.Event_Kind.SYNC_DONE:
@@ -168,6 +183,45 @@ class CoreCubit extends Cubit<CoreState> {
       final s = await api.status(pb.Empty());
       emit(state.copyWith(status: s));
     } catch (_) {}
+    _pollTransfers();
+  }
+
+  Future<void> refreshTransfers() async {
+    try {
+      final r = await api.transfers(pb.Empty());
+      emit(state.copyWith(transfers: r.transfers));
+    } catch (_) {}
+    _pollTransfers();
+  }
+
+  // While something moves, progress is read every second (pinning, from
+  // the status, every third).
+  void _pollTransfers() {
+    if (isClosed || !state.moving || (_transfersTimer?.isActive ?? false)) return;
+    _transfersTimer = Timer(const Duration(seconds: 1), () {
+      if (isClosed || state.conn != Conn.ready) return;
+      if (state.status?.pinning ?? false) {
+        if (++_polls % 3 == 0) {
+          unawaited(refreshStatus());
+          return;
+        }
+      }
+      unawaited(refreshTransfers());
+    });
+  }
+
+  /// Stops a running upload or download.
+  Future<void> cancelTransfer(String id) async {
+    try {
+      await api.cancelTransfer(pb.IdRequest(id: id));
+    } catch (_) {} // ended meanwhile
+    await refreshTransfers();
+  }
+
+  /// Forgets the finished transfers.
+  Future<void> clearTransfers() async {
+    await api.clearTransfers(pb.Empty());
+    await refreshTransfers();
   }
 
   /// Applies a state returned by an unlock / create / import call.
@@ -184,14 +238,7 @@ class CoreCubit extends Cubit<CoreState> {
       await api.shutdown(pb.Empty());
     } catch (_) {}
     await _events?.cancel();
-    emit(
-      state.copyWith(
-        conn: Conn.failed,
-        clearStatus: true,
-        state: pb.State(),
-        error: tr('The background service is stopped', 'Фоновая служба остановлена'),
-      ),
-    );
+    emit(state.copyWith(conn: Conn.failed, clearStatus: true, state: pb.State(), error: tr('The background service is stopped', 'Фоновая служба остановлена')));
   }
 
   Future<void> lockVault() async {
@@ -206,6 +253,7 @@ class CoreCubit extends Cubit<CoreState> {
   Future<void> close() async {
     await _events?.cancel();
     _statusTimer?.cancel();
+    _transfersTimer?.cancel();
     await _client?.close();
     return super.close();
   }

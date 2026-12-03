@@ -252,6 +252,29 @@ class ShardClient extends $grpc.Client {
     return $createUnaryCall(_$download, request, options: options);
   }
 
+  /// Uploads and downloads of this app: running ones with progress, then the
+  /// last finished ones. TRANSFERS_CHANGED tells when one starts or ends.
+  $grpc.ResponseFuture<$0.TransfersReply> transfers(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$transfers, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.Empty> cancelTransfer(
+    $0.IdRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$cancelTransfer, request, options: options);
+  }
+
+  $grpc.ResponseFuture<$0.Empty> clearTransfers(
+    $0.Empty request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$clearTransfers, request, options: options);
+  }
+
   /// Keeping files on this device.
   $grpc.ResponseFuture<$0.Empty> pin(
     $0.PathRequest request, {
@@ -615,6 +638,18 @@ class ShardClient extends $grpc.Client {
       '/selfhold.shard.v1.Shard/Download',
       ($0.DownloadRequest value) => value.writeToBuffer(),
       $0.Empty.fromBuffer);
+  static final _$transfers = $grpc.ClientMethod<$0.Empty, $0.TransfersReply>(
+      '/selfhold.shard.v1.Shard/Transfers',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.TransfersReply.fromBuffer);
+  static final _$cancelTransfer = $grpc.ClientMethod<$0.IdRequest, $0.Empty>(
+      '/selfhold.shard.v1.Shard/CancelTransfer',
+      ($0.IdRequest value) => value.writeToBuffer(),
+      $0.Empty.fromBuffer);
+  static final _$clearTransfers = $grpc.ClientMethod<$0.Empty, $0.Empty>(
+      '/selfhold.shard.v1.Shard/ClearTransfers',
+      ($0.Empty value) => value.writeToBuffer(),
+      $0.Empty.fromBuffer);
   static final _$pin = $grpc.ClientMethod<$0.PathRequest, $0.Empty>(
       '/selfhold.shard.v1.Shard/Pin',
       ($0.PathRequest value) => value.writeToBuffer(),
@@ -952,6 +987,27 @@ abstract class ShardServiceBase extends $grpc.Service {
         false,
         false,
         ($core.List<$core.int> value) => $0.DownloadRequest.fromBuffer(value),
+        ($0.Empty value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.TransfersReply>(
+        'Transfers',
+        transfers_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
+        ($0.TransfersReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.IdRequest, $0.Empty>(
+        'CancelTransfer',
+        cancelTransfer_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.IdRequest.fromBuffer(value),
+        ($0.Empty value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.Empty, $0.Empty>(
+        'ClearTransfers',
+        clearTransfers_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) => $0.Empty.fromBuffer(value),
         ($0.Empty value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.PathRequest, $0.Empty>(
         'Pin',
@@ -1385,6 +1441,30 @@ abstract class ShardServiceBase extends $grpc.Service {
 
   $async.Future<$0.Empty> download(
       $grpc.ServiceCall call, $0.DownloadRequest request);
+
+  $async.Future<$0.TransfersReply> transfers_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return transfers($call, await $request);
+  }
+
+  $async.Future<$0.TransfersReply> transfers(
+      $grpc.ServiceCall call, $0.Empty request);
+
+  $async.Future<$0.Empty> cancelTransfer_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.IdRequest> $request) async {
+    return cancelTransfer($call, await $request);
+  }
+
+  $async.Future<$0.Empty> cancelTransfer(
+      $grpc.ServiceCall call, $0.IdRequest request);
+
+  $async.Future<$0.Empty> clearTransfers_Pre(
+      $grpc.ServiceCall $call, $async.Future<$0.Empty> $request) async {
+    return clearTransfers($call, await $request);
+  }
+
+  $async.Future<$0.Empty> clearTransfers(
+      $grpc.ServiceCall call, $0.Empty request);
 
   $async.Future<$0.Empty> pin_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.PathRequest> $request) async {
