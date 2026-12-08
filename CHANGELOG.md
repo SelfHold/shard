@@ -8,6 +8,8 @@ Before 1.0.0 the on-storage format and the gRPC API may change between minor ver
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-08
+
 ### Added
 
 - **macOS app.** `make build-mac` builds `Shard.app` (arm64 and Intel) with `shardd` inside;
@@ -21,8 +23,19 @@ Before 1.0.0 the on-storage format and the gRPC API may change between minor ver
 - **Android: "Save as…" for files.** The system picker asks where to put the file (Downloads,
   an SD card, another app's storage); the file is downloaded and copied there.
 
+### Changed
+
+- **Dropdowns and window buttons match the other SelfHold apps.** A select's list opens under
+  its field and flips above it or slides sideways to stay inside the window; long badge text ends
+  with "…" instead of breaking the row; the window buttons light up as softly as the nav links.
+
 ### Fixed
 
+- **Less CPU while idle.** The green status dot no longer pulses: it made the app redraw the
+  whole window on every frame for as long as it was on screen, which cost about half a CPU core
+  and made the app sluggish. Only the red error dot still pulses.
+- **Window content in a quarter of the window** after closing or opening the laptop lid while
+  the app was minimized. The window now gets its right size when it is restored.
 - **Copies of opened files no longer pile up.** Opening a file downloads a copy into the app's
   cache; it is now removed when the next file is opened and when the app starts.
 
@@ -169,7 +182,8 @@ First version (not published as a release).
 - **Android:** in-process core (gomobile AAR), foreground sync service and a
   DocumentsProvider that exposes the vault in the system file picker with streamed reads.
 
-[Unreleased]: https://github.com/SelfHold/shard/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/SelfHold/shard/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SelfHold/shard/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SelfHold/shard/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/SelfHold/shard/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SelfHold/shard/compare/v0.2.0...v0.3.0

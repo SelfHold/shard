@@ -18,7 +18,9 @@
 //   huge and cut off) or half as large (1 -> 2), and GTK keeps believing in
 //   the size it asked for. Mutter takes no resize request for such a window
 //   (maximized, or larger than its monitor), so the window is hidden, given
-//   back the size it had (the work area if maximized) and shown again.
+//   back the size it had (the work area if maximized) and shown again. A
+//   minimized window is fixed when it is restored: hiding and showing it
+//   earlier would bring it back on its own.
 //
 // Both are done once the scale has stayed put for a moment, as a monitor
 // change brings several updates in a row. Same file in every app's runner;
@@ -45,6 +47,9 @@ typedef struct {
   // Wayland: the window was shown again and has to bring the Flutter view to
   // its new surface.
   gboolean reattach;
+  // X11: the scale changed while the window was minimized; its size is fixed
+  // when it is restored.
+  gboolean restore_on_deiconify;
 } ScaleWatch;
 
 // A configure event this soon before a scale change is the window manager
@@ -99,11 +104,16 @@ static void scale_watch_restore_size(ScaleWatch* self) {
   if (window == nullptr || self->width <= 0 || self->height <= 0) {
     return;
   }
-  // A window hidden to the tray or minimized is left alone: hiding and
-  // showing it would bring it back.
+  // A window hidden to the tray is left alone: GTK gives it the size it
+  // believes in when it is shown again. A minimized one is fixed when it is
+  // restored (scale_watch_state_cb): hiding and showing it now would bring it
+  // back.
   GdkWindowState state = gdk_window_get_state(window);
-  if (!gtk_widget_get_mapped(GTK_WIDGET(self->window)) ||
-      (state & GDK_WINDOW_STATE_ICONIFIED)) {
+  if (!gtk_widget_get_mapped(GTK_WIDGET(self->window))) {
+    return;
+  }
+  if (state & GDK_WINDOW_STATE_ICONIFIED) {
+    self->restore_on_deiconify = TRUE;
     return;
   }
   gboolean maximized = (state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
@@ -160,6 +170,22 @@ static gboolean scale_watch_apply(gpointer user_data) {
   return G_SOURCE_REMOVE;
 }
 
+static gboolean scale_watch_state_cb(GtkWidget*,
+                                     GdkEventWindowState* event,
+                                     ScaleWatch* self) {
+  if (self->restore_on_deiconify &&
+      (event->changed_mask & GDK_WINDOW_STATE_ICONIFIED) &&
+      !(event->new_window_state & GDK_WINDOW_STATE_ICONIFIED)) {
+    self->restore_on_deiconify = FALSE;
+    if (self->apply_timeout != 0) {
+      g_source_remove(self->apply_timeout);
+    }
+    self->apply_timeout =
+        g_timeout_add(kScaleWatchApplyMs, scale_watch_apply, self);
+  }
+  return FALSE;
+}
+
 static void scale_watch_scale_cb(ScaleWatch* self) {
   // The size the window manager just gave is not one to restore.
   if (self->settle_timeout != 0) {
@@ -200,6 +226,8 @@ static void scale_watch_attach(GtkWindow* window) {
                            self);
   g_signal_connect(window, "configure-event",
                    G_CALLBACK(scale_watch_configure_cb), self);
+  g_signal_connect(window, "window-state-event",
+                   G_CALLBACK(scale_watch_state_cb), self);
 }
 
 #endif  // RUNNER_SCALE_WATCH_H_

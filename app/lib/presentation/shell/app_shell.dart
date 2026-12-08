@@ -308,7 +308,7 @@ class _WindowButtonState extends State<_WindowButton> {
             height: 28,
             margin: const EdgeInsets.only(left: 2),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: HmColors.tint(base, _hot ? 0.12 : 0.0), borderRadius: BorderRadius.circular(6)),
+            decoration: BoxDecoration(color: HmColors.tint(base, _hot ? 0.10 : 0.0), borderRadius: BorderRadius.circular(6)),
             child: Icon(widget.icon, size: 16, color: color),
           ),
         ),

@@ -213,7 +213,15 @@ class HmBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 10, color: fg), const SizedBox(width: 4)],
-          Text(text.toUpperCase(), style: HmText.badge.copyWith(color: fg)),
+          Flexible(
+            child: Text(
+              text.toUpperCase(),
+              style: HmText.badge.copyWith(color: fg),
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         ],
       ),
     );
@@ -246,7 +254,11 @@ class HmPill extends StatelessWidget {
   }
 }
 
-/// Live/dead dot: the only glowing element; pulses, error faster.
+/// Live/dead dot: the only glowing element; only the error dot pulses.
+///
+/// A running animation makes Flutter draw a frame on every vsync for as long
+/// as the dot is on screen, so a healthy dot, which is on screen nearly all the
+/// time, stands still.
 class HmDot extends StatefulWidget {
   const HmDot({super.key, required this.ok, this.label});
 
@@ -258,15 +270,26 @@ class HmDot extends StatefulWidget {
 }
 
 class _HmDotState extends State<HmDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: _period)..repeat(reverse: true);
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 750));
+  bool _still = false;
 
-  Duration get _period => Duration(milliseconds: widget.ok ? 1000 : 750);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    _sync();
+  }
 
   @override
   void didUpdateWidget(HmDot old) {
     super.didUpdateWidget(old);
-    if (old.ok != widget.ok) {
-      _c.duration = _period;
+    if (old.ok != widget.ok) _sync();
+  }
+
+  void _sync() {
+    if (widget.ok || _still) {
+      _c.value = 0; // Also stops the controller.
+    } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);
     }
   }
@@ -280,11 +303,10 @@ class _HmDotState extends State<HmDot> with SingleTickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final color = widget.ok ? HmColors.ok : HmColors.error;
-    final still = MediaQuery.disableAnimationsOf(context);
     final dot = AnimatedBuilder(
       animation: _c,
       builder: (_, _) => Opacity(
-        opacity: still ? 1 : 1 - _c.value * 0.5,
+        opacity: 1 - _c.value * 0.5,
         child: Container(
           width: 8,
           height: 8,
