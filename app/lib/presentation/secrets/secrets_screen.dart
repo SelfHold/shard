@@ -14,6 +14,7 @@ import '../../data/rpc/gen/shard.pbgrpc.dart' as pb;
 import '../common/hm.dart';
 import '../core/core_cubit.dart';
 import 'key_install.dart';
+import 'merge.dart';
 import 'password_import.dart';
 import 'secret_card.dart';
 import 'secret_editor.dart';
@@ -48,12 +49,17 @@ class _SecretsScreenState extends State<SecretsScreen> {
   SafeTab _tab = SafeTab.passwords;
   final _picked = <String>{}; // ids ticked in the list
   bool _bulkBusy = false;
-  TotpCodes? _codes; // while the 2FA list is shown
+  TotpCodes? _codes; // while a list that shows codes is open
+  final _expanded = <String>{}; // server rows showing their passwords
   final _query = TextEditingController();
 
   late final CoreCubit _core;
 
   bool get _totp => _tab == SafeTab.totp;
+
+  /// Tabs that show 2FA codes: of 2FA entries, of accounts (passwords
+  /// with 2FA), and of the accounts under an expanded server.
+  bool get _showsCodes => _totp || _tab == SafeTab.passwords || _tab == SafeTab.servers;
 
   /// Apps label passwords and servers only.
   bool get _labelled => _tab == SafeTab.passwords || _tab == SafeTab.servers;
@@ -62,6 +68,7 @@ class _SecretsScreenState extends State<SecretsScreen> {
   void initState() {
     super.initState();
     _core = context.read<CoreCubit>();
+    _codes = TotpCodes(_core.api);
     _load();
   }
 
@@ -76,7 +83,7 @@ class _SecretsScreenState extends State<SecretsScreen> {
     setState(() {
       _tab = tab;
       _picked.clear();
-      if (_totp) {
+      if (_showsCodes) {
         _codes ??= TotpCodes(_core.api);
       } else {
         _codes?.dispose();
@@ -85,8 +92,21 @@ class _SecretsScreenState extends State<SecretsScreen> {
     });
   }
 
-  /// Entries of the tab shown.
-  List<pb.SecretEntry> get _listed => _entries.where((e) => SafeTab.of(e.kind) == _tab).toList();
+  /// Entries of the tab shown. The 2FA list also has the accounts:
+  /// passwords that carry their 2FA codes.
+  List<pb.SecretEntry> get _listed => _entries.where((e) => SafeTab.of(e.kind) == _tab || _totp && e.hasTotp).toList();
+
+  /// Passwords linked to each server, by server id.
+  Map<String, List<pb.SecretEntry>> get _byServer {
+    final out = <String, List<pb.SecretEntry>>{};
+    for (final e in _entries) {
+      if (e.serverId.isNotEmpty) (out[e.serverId] ??= []).add(e);
+    }
+    for (final l in out.values) {
+      l.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    }
+    return out;
+  }
 
   Future<void> _load({bool quiet = false}) async {
     if (!quiet) setState(() => _loading = true);
@@ -97,6 +117,7 @@ class _SecretsScreenState extends State<SecretsScreen> {
         _groups = r.groups;
         _entries = r.entries;
         _picked.retainAll({for (final e in r.entries) e.id});
+        _expanded.retainAll({for (final e in r.entries) e.id});
         _labels = SecretLabels(r.labelKinds);
         _broken = r.broken;
         _error = null;
@@ -228,7 +249,13 @@ class _SecretsScreenState extends State<SecretsScreen> {
     );
   }
 
-  Future<void> _deletePicked(List<pb.SecretEntry> picked) async {
+  Future<void> _deletePicked(List<pb.SecretEntry> all) async {
+    // An account in the 2FA list is a password: it is deleted from Passwords.
+    final picked = _totp ? all.where((e) => e.kind == pb.SecretKind.SECRET_TOTP).toList() : all;
+    if (picked.isEmpty) {
+      Toasts.error(tr('Accounts are deleted in Passwords', 'Аккаунты удаляются в разделе «Пароли»'));
+      return;
+    }
     const listed = 5;
     final more = picked.length - listed;
     final names = [for (final e in picked.take(listed)) '• ${e.title}', if (more > 0) tr('and $more more', 'и ещё $more')].join('\n');
@@ -286,12 +313,75 @@ class _SecretsScreenState extends State<SecretsScreen> {
     }
   }
 
+  Future<void> _merge(BuildContext anchor, pb.SecretEntry e) async {
+    final done = await pickAndMerge(anchor, entry: e, entries: _entries, groups: _groups);
+    if (done && mounted) await _load(quiet: true);
+  }
+
+  Future<void> _mergePicked(List<pb.SecretEntry> picked) async {
+    final done = await mergeEntries(context, a: picked[0], b: picked[1], groups: _groups, entries: _entries);
+    if (!done || !mounted) return;
+    _picked.removeAll(picked.map((e) => e.id));
+    await _load(quiet: true);
+  }
+
+  /// Removes a password from its server; the password itself stays.
+  Future<void> _unlink(pb.SecretEntry e) async {
+    pb.SecretEntry? full;
+    try {
+      full = await _core.api.getSecret(pb.IdRequest(id: e.id));
+      final req = pb.SecretEntry(
+        id: full.id,
+        version: full.version,
+        kind: full.kind,
+        title: full.title,
+        groupId: full.groupId,
+        username: full.username,
+        url: full.url,
+        password: full.password,
+        notes: full.notes,
+        serverSet: true,
+      );
+      await _core.api.putSecret(req);
+      req.clear();
+      Toasts.success(tr('Unlinked', 'Отвязано'), e.title);
+      if (mounted) await _load(quiet: true);
+    } catch (err) {
+      Toasts.error(tr('Could not unlink', 'Не удалось отвязать'), errorText(err));
+    } finally {
+      full?.clear();
+    }
+  }
+
+  void _toggle(String id) => setState(() => _expanded.contains(id) ? _expanded.remove(id) : _expanded.add(id));
+
+  /// Under an expanded server: the passwords of the services on it.
+  Widget? _serverDetail(pb.SecretEntry sv, Map<String, List<pb.SecretEntry>> byServer, bool readOnly) {
+    final linked = byServer[sv.id];
+    if (sv.kind != pb.SecretKind.SECRET_SERVER || linked == null || !_expanded.contains(sv.id)) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final e in linked)
+          _LinkedRow(
+            entry: e,
+            codes: _codes,
+            onOpen: () => _open(e),
+            onCopy: () => _quickCopy(e),
+            onUnlink: readOnly ? null : () => _unlink(e),
+          ),
+      ],
+    );
+  }
+
   /// Copies what the row is for: the password (opened for this moment
   /// only), the SSH public key or the wallet address.
   Future<void> _quickCopy(pb.SecretEntry e) async {
     try {
       switch (e.kind) {
         case pb.SecretKind.SECRET_TOTP:
+          if (_codes != null) await copyTotp(_codes!, e.id);
+        case pb.SecretKind.SECRET_PASSWORD when _totp:
           if (_codes != null) await copyTotp(_codes!, e.id);
         case pb.SecretKind.SECRET_SSH || pb.SecretKind.SECRET_GPG:
           await SecretClipboard.copyPlain(e.publicKey, tr('Public key', 'Публичный ключ'));
@@ -337,6 +427,8 @@ class _SecretsScreenState extends State<SecretsScreen> {
     final shown = _shown;
     final picked = readOnly ? const <pb.SecretEntry>[] : shown.where((e) => _picked.contains(e.id)).toList();
     final showNone = _groups.isNotEmpty && _count(_none) > 0;
+    final byServer = _byServer;
+    final canMergePicked = picked.length == 2 && canMergeWith(picked[0], picked[1]);
     final groupList = _GroupList(
       groups: _groups,
       selected: _group,
@@ -409,8 +501,18 @@ class _SecretsScreenState extends State<SecretsScreen> {
       onRefresh: () => _load(),
       onTap: _open,
       rowStatus: (e) => e.conflictOf.isNotEmpty ? HmStatus.error : null,
-      columns: _totp ? _totpColumns(groups) : _passwordColumns(groups),
+      columns: _totp ? _totpColumns(groups) : _passwordColumns(groups, byServer),
+      detail: _tab == SafeTab.servers ? (e) => _serverDetail(e, byServer, readOnly) : null,
       actions: (e) => [
+        if (_tab == SafeTab.servers && byServer.containsKey(e.id))
+          HmActionButton(
+            icon: _expanded.contains(e.id) ? Icons.expand_less : Icons.expand_more,
+            label: _expanded.contains(e.id)
+                ? tr('Hide passwords', 'Скрыть пароли')
+                : tr('Show passwords (${byServer[e.id]!.length})', 'Показать пароли (${byServer[e.id]!.length})'),
+            kind: HmAction.neutral,
+            onPressed: () => _toggle(e.id),
+          ),
         if (_totp)
           HmActionButton(
             icon: Icons.copy_outlined,
@@ -419,7 +521,25 @@ class _SecretsScreenState extends State<SecretsScreen> {
             onPressed: () => _quickCopy(e),
           ),
         if (!_totp) ..._passwordActions(e),
-        if (!readOnly)
+        if (!readOnly &&
+            (e.kind == pb.SecretKind.SECRET_PASSWORD && !_totp ||
+                e.kind == pb.SecretKind.SECRET_TOTP ||
+                e.kind == pb.SecretKind.SECRET_SERVER) &&
+            e.conflictOf.isEmpty)
+          Builder(
+            builder: (anchor) => HmActionButton(
+              icon: Icons.call_merge,
+              label: switch (e.kind) {
+                pb.SecretKind.SECRET_TOTP => tr('Attach to password', 'Привязать к паролю'),
+                pb.SecretKind.SECRET_SERVER => tr('Link a password', 'Привязать пароль'),
+                _ => tr('Merge into an account', 'Объединить в аккаунт'),
+              },
+              kind: HmAction.neutral,
+              onPressed: () => _merge(anchor, e),
+            ),
+          ),
+        // An account is deleted from Passwords, not from the 2FA list.
+        if (!readOnly && !(_totp && e.kind == pb.SecretKind.SECRET_PASSWORD))
           HmActionButton(icon: Icons.delete_outline, label: tr('Delete', 'Удалить'), kind: HmAction.delete, onPressed: () => _delete(e)),
       ],
     );
@@ -476,6 +596,7 @@ class _SecretsScreenState extends State<SecretsScreen> {
               count: picked.length,
               busy: _bulkBusy,
               onMove: (anchor) => _movePicked(anchor, picked),
+              onMerge: canMergePicked && !_bulkBusy ? () => _mergePicked(picked) : null,
               onDelete: () => _deletePicked(picked),
               onClear: () => setState(_picked.clear),
             ),
@@ -490,7 +611,7 @@ class _SecretsScreenState extends State<SecretsScreen> {
       flex: 3,
       minWidth: 200,
       sortKey: (e) => e.title.toLowerCase(),
-      cell: (e) => _TitleCell(entry: e, group: _group == _all ? groups[e.groupId] : null),
+      cell: (e) => _TitleCell(entry: e, group: _group == _all ? groups[e.groupId] : null, account: e.kind == pb.SecretKind.SECRET_PASSWORD),
     ),
     HmColumn(
       label: tr('Account', 'Аккаунт'),
@@ -550,44 +671,64 @@ class _SecretsScreenState extends State<SecretsScreen> {
       ),
   ];
 
-  List<HmColumn<pb.SecretEntry>> _passwordColumns(Map<String, pb.SecretGroup> groups) => [
-    HmColumn(
-      label: tr('Title', 'Название'),
-      flex: 3,
-      minWidth: 220,
-      sortKey: (e) => e.title.toLowerCase(),
-      cell: (e) => _TitleCell(entry: e, group: _group == _all ? groups[e.groupId] : null, labels: _labels),
-    ),
-    HmColumn(
-      label: switch (_tab) {
-        SafeTab.keys => tr('Key', 'Ключ'),
-        SafeTab.servers || SafeTab.vpn => tr('Address', 'Адрес'),
-        _ => tr('Login', 'Логин'),
-      },
-      flex: 3,
-      minWidth: 180,
-      cardIf: (e) => _subtitle(e).isNotEmpty,
-      sortKey: (e) => _subtitle(e).toLowerCase(),
-      cell: (e) => Text(_subtitle(e), maxLines: 1, overflow: TextOverflow.ellipsis),
-    ),
-    if (_tab == SafeTab.keys || _tab == SafeTab.vpn)
+  List<HmColumn<pb.SecretEntry>> _passwordColumns(Map<String, pb.SecretGroup> groups, Map<String, List<pb.SecretEntry>> byServer) {
+    final titles = {for (final e in _entries) e.id: e.title};
+    final accounts = _tab == SafeTab.passwords && _listed.any((e) => e.hasTotp);
+    return [
       HmColumn(
-        label: tr('Type', 'Тип'),
-        width: _tab == SafeTab.vpn ? 180 : 120,
-        sortKey: (e) => e.kind.value,
-        cell: (e) => Align(
-          alignment: Alignment.centerLeft,
-          child: _KindBadge(entry: e),
+        label: tr('Title', 'Название'),
+        flex: 3,
+        minWidth: 220,
+        sortKey: (e) => e.title.toLowerCase(),
+        cell: (e) => _TitleCell(
+          entry: e,
+          group: _group == _all ? groups[e.groupId] : null,
+          labels: _labels,
+          server: titles[e.serverId],
+          linked: byServer[e.id]?.length ?? 0,
         ),
       ),
-    HmColumn(
-      label: tr('Changed', 'Изменена'),
-      width: 180,
-      mobile: false,
-      sortKey: (e) => e.updatedUnix.toInt(),
-      cell: (e) => Text(formatTime(e.updatedUnix)),
-    ),
-  ];
+      HmColumn(
+        label: switch (_tab) {
+          SafeTab.keys => tr('Key', 'Ключ'),
+          SafeTab.servers || SafeTab.vpn => tr('Address', 'Адрес'),
+          _ => tr('Login', 'Логин'),
+        },
+        flex: 3,
+        minWidth: 180,
+        cardIf: (e) => _subtitle(e).isNotEmpty,
+        sortKey: (e) => _subtitle(e).toLowerCase(),
+        cell: (e) => Text(_subtitle(e), maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      if (_tab == SafeTab.keys || _tab == SafeTab.vpn)
+        HmColumn(
+          label: tr('Type', 'Тип'),
+          width: _tab == SafeTab.vpn ? 180 : 120,
+          sortKey: (e) => e.kind.value,
+          cell: (e) => Align(
+            alignment: Alignment.centerLeft,
+            child: _KindBadge(entry: e),
+          ),
+        ),
+      if (accounts && _codes != null)
+        HmColumn(
+          label: '2FA',
+          width: 230,
+          cardIf: (e) => e.hasTotp,
+          cell: (e) => Align(
+            alignment: Alignment.centerLeft,
+            child: e.hasTotp ? TotpCodeView(codes: _codes!, id: e.id) : const SizedBox.shrink(),
+          ),
+        ),
+      HmColumn(
+        label: tr('Changed', 'Изменена'),
+        width: 180,
+        mobile: false,
+        sortKey: (e) => e.updatedUnix.toInt(),
+        cell: (e) => Text(formatTime(e.updatedUnix)),
+      ),
+    ];
+  }
 
   static String _subtitle(pb.SecretEntry e) => switch (e.kind) {
     pb.SecretKind.SECRET_SSH => e.fingerprint,
@@ -602,11 +743,19 @@ class _SecretsScreenState extends State<SecretsScreen> {
 /// What to do with the ticked entries. It stays under the scrolled list,
 /// so it is in reach from any row.
 class _BulkBar extends StatelessWidget {
-  const _BulkBar({required this.count, required this.busy, required this.onMove, required this.onDelete, required this.onClear});
+  const _BulkBar({
+    required this.count,
+    required this.busy,
+    required this.onMove,
+    required this.onMerge,
+    required this.onDelete,
+    required this.onClear,
+  });
 
   final int count;
   final bool busy;
   final void Function(BuildContext anchor) onMove;
+  final VoidCallback? onMerge; // two entries that make an account
   final VoidCallback onDelete;
   final VoidCallback onClear;
 
@@ -621,6 +770,7 @@ class _BulkBar extends StatelessWidget {
         builder: (anchor) =>
             HmButton(tr('Move to group', 'В группу'), icon: Icons.drive_file_move_outlined, onPressed: busy ? null : () => onMove(anchor)),
       ),
+      if (onMerge != null) HmButton(tr('Merge', 'Объединить'), icon: Icons.call_merge, onPressed: busy ? null : onMerge),
       HmButton(tr('Delete', 'Удалить'), variant: HmVariant.red, icon: Icons.delete_outline, onPressed: busy ? null : onDelete),
     ];
     return Container(
@@ -656,11 +806,14 @@ class _BulkBar extends StatelessWidget {
 }
 
 class _TitleCell extends StatelessWidget {
-  const _TitleCell({required this.entry, this.group, this.labels});
+  const _TitleCell({required this.entry, this.group, this.labels, this.server, this.linked = 0, this.account = false});
 
   final pb.SecretEntry entry;
   final pb.SecretGroup? group;
   final SecretLabels? labels; // null: labels are not shown
+  final String? server; // title of the server a password is linked to
+  final int linked; // a server: how many passwords are linked to it
+  final bool account; // in the 2FA list: a password with its 2FA
 
   @override
   Widget build(BuildContext context) {
@@ -687,8 +840,113 @@ class _TitleCell extends StatelessWidget {
             child: HmBadge(labels!.valueName(l.key, l.value), tone: HmTone.info, icon: Icons.label_outline),
           ),
         ],
+        if (account) ...[const SizedBox(width: 8), HmBadge(tr('account', 'аккаунт'), tone: HmTone.accent, icon: Icons.key_outlined)],
+        if (server != null) ...[
+          const SizedBox(width: 8),
+          Tooltip(
+            message: tr('Runs on this server', 'Работает на этом сервере'),
+            child: HmBadge(server!, tone: HmTone.info, icon: Icons.dns_outlined),
+          ),
+        ],
+        if (linked > 0) ...[const SizedBox(width: 8), HmBadge(tr('passwords: $linked', 'паролей: $linked'), icon: Icons.key_outlined)],
         if (e.conflictOf.isNotEmpty) ...[const SizedBox(width: 8), HmBadge(tr('conflict', 'конфликт'), tone: HmTone.error)],
       ],
+    );
+  }
+}
+
+/// A password under its expanded server row.
+class _LinkedRow extends StatelessWidget {
+  const _LinkedRow({required this.entry, required this.codes, required this.onOpen, required this.onCopy, this.onUnlink});
+
+  final pb.SecretEntry entry;
+  final TotpCodes? codes;
+  final VoidCallback onOpen;
+  final VoidCallback onCopy;
+  final VoidCallback? onUnlink; // null: read only
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    final mobile = Hm.of(context).mobile;
+    final title = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onOpen,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Row(
+          children: [
+            const Icon(Icons.subdirectory_arrow_right, size: 16, color: HmColors.muted),
+            const SizedBox(width: 6),
+            const Icon(Icons.key_outlined, size: 14, color: HmColors.accent),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(e.title, style: HmText.body, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            if (e.username.isNotEmpty) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  e.username,
+                  style: HmText.small.copyWith(color: HmColors.muted),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    final code = e.hasTotp && codes != null ? TotpCodeView(codes: codes!, id: e.id) : null;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (e.username.isNotEmpty) ...[
+          HmActionButton(
+            icon: Icons.person_outline,
+            label: tr('Copy login', 'Копировать логин'),
+            kind: HmAction.neutral,
+            onPressed: () => SecretClipboard.copyPlain(e.username, tr('Login', 'Логин')),
+          ),
+          const SizedBox(width: 6),
+        ],
+        HmActionButton(
+          icon: Icons.copy_outlined,
+          label: tr('Copy password', 'Копировать пароль'),
+          kind: HmAction.neutral,
+          onPressed: onCopy,
+        ),
+        if (onUnlink != null) ...[
+          const SizedBox(width: 6),
+          HmActionButton(
+            icon: Icons.link_off,
+            label: tr('Unlink from the server', 'Отвязать от сервера'),
+            kind: HmAction.warning,
+            onPressed: onUnlink,
+          ),
+        ],
+      ],
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: mobile
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                title,
+                if (code != null) ...[const SizedBox(height: 4), Align(alignment: Alignment.centerLeft, child: code)],
+                Align(alignment: Alignment.centerRight, child: actions),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: title),
+                if (code != null) ...[const SizedBox(width: 12), code],
+                const SizedBox(width: 12),
+                actions,
+              ],
+            ),
     );
   }
 }

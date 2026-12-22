@@ -131,6 +131,7 @@ func (e *Engine) PutSecret(ctx context.Context, id, parent string, m secrets.Met
 			m.Created = now
 		}
 	}
+	m.ServerID = e.view().serverID(m.ServerID)
 	if err := secrets.Prepare(&m, &d); err != nil {
 		return secrets.Entry{}, err
 	}
@@ -203,7 +204,8 @@ type TOTPCode struct {
 	Expires time.Time
 }
 
-// TOTPCodes computes the current codes of every TOTP entry.
+// TOTPCodes computes the current codes of every TOTP entry and of every
+// password that carries two-factor codes.
 func (v safeView) TOTPCodes(now time.Time) []TOTPCode {
 	k := v.keys
 	var out []TOTPCode
@@ -212,7 +214,7 @@ func (v safeView) TOTPCodes(now time.Time) []TOTPCode {
 			continue
 		}
 		en, err := k.OpenEntry(s, false)
-		if err != nil || en.Kind != secrets.KindTOTP {
+		if err != nil || !en.HasTOTP && en.Kind != secrets.KindTOTP {
 			continue
 		}
 		if en, err = k.OpenEntry(s, true); err != nil || en.Data.TOTP == nil {
@@ -232,7 +234,7 @@ func (e *Engine) UseRecoveryCode(ctx context.Context, id, code string) (secrets.
 	if err != nil {
 		return secrets.Entry{}, err
 	}
-	if en.Kind != secrets.KindTOTP {
+	if en.Data.TOTP == nil {
 		return secrets.Entry{}, fmt.Errorf("secrets: %s has no recovery codes: %w", id, secrets.ErrInvalid)
 	}
 	left := en.Data.RecoveryCodes[:0:0]
@@ -249,4 +251,20 @@ func (e *Engine) UseRecoveryCode(ctx context.Context, id, code string) (secrets.
 	}
 	en.Data.RecoveryCodes = left
 	return e.PutSecret(ctx, id, en.Version, en.Meta, *en.Data)
+}
+
+// serverID returns id when it names a server entry, else "": a password
+// links only to a server, and a link to a deleted one goes on the next save.
+func (v safeView) serverID(id string) string {
+	if id == "" {
+		return ""
+	}
+	s, ok := v.idx.Secret(id)
+	if !ok || s.Group {
+		return ""
+	}
+	if en, err := v.keys.OpenEntry(s, false); err != nil || en.Kind != secrets.KindServer {
+		return ""
+	}
+	return id
 }

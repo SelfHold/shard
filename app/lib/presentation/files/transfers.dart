@@ -15,13 +15,22 @@ import '../core/core_cubit.dart';
 /// how the last transfers ended. Hidden while the queue is empty; a tap
 /// opens the list.
 class TransfersPill extends StatelessWidget {
-  const TransfersPill({super.key});
+  const TransfersPill({super.key, this.after});
+
+  /// Shown right of the pill, and hidden with it (the header's separator).
+  final Widget? after;
 
   @override
   Widget build(BuildContext context) {
     final core = context.watch<CoreCubit>().state;
     final s = _Summary.of(core);
     if (s == null) return const SizedBox.shrink();
+    final pill = _pill(context, s);
+    final after = this.after;
+    return after == null ? pill : Row(mainAxisSize: MainAxisSize.min, children: [pill, after]);
+  }
+
+  Widget _pill(BuildContext context, _Summary s) {
     final (icon, tone, text) = switch (s) {
       _Summary(running: > 0) => (Icons.swap_vert, HmTone.accent, s.total > 0 ? '${s.running} · ${(s.done * 100 ~/ s.total).clamp(0, 100)}%' : '${s.running}'),
       _Summary(failed: > 0) => (Icons.error_outline, HmTone.error, tr('${s.failed} failed', 'ошибок: ${s.failed}')),

@@ -123,6 +123,7 @@ func secretToPB(e secrets.Entry) *pb.SecretEntry {
 		KeyType: e.KeyType, PublicKey: e.PublicKey, Fingerprint: e.Fingerprint, Address: e.Address,
 		CreatedUnix: e.Created.Unix(), UpdatedUnix: e.Updated.Unix(), Device: e.Device, ConflictOf: e.ConflictOf,
 		RecoveryLeft: int32(e.RecoveryLeft), Server: serverToPB(e.Server, e.Data), Labels: e.Labels,
+		HasTotp: e.HasTOTP && e.Kind == secrets.KindPassword, ServerId: e.ServerID,
 	}
 	if e.Data != nil {
 		out.Opened = true
@@ -173,11 +174,10 @@ func (s *Service) GetSecret(_ context.Context, r *pb.IdRequest) (*pb.SecretEntry
 	return secretToPB(en), nil
 }
 
-func (s *Service) PutSecret(ctx context.Context, r *pb.SecretEntry) (*pb.SecretEntry, error) {
-	e, err := s.engine()
-	if err != nil {
-		return nil, err
-	}
+// entryFromPB reads the fields of a PutSecret / MergeSecrets entry. A
+// password's 2FA and server link are taken only with totp_set /
+// server_set; keepLinks then fills them in from the stored entry.
+func entryFromPB(r *pb.SecretEntry) (secrets.Meta, secrets.Data) {
 	m := secrets.Meta{
 		Kind: kindFromPB(r.Kind), Title: r.Title, Group: r.GroupId, Username: r.Username, URL: r.Url,
 		Comment: r.Comment,
@@ -193,10 +193,42 @@ func (s *Service) PutSecret(ctx context.Context, r *pb.SecretEntry) (*pb.SecretE
 		maps.Copy(m.Labels, r.Labels)
 	}
 	d := secrets.Data{Password: r.Password, Notes: r.Notes, PrivateKey: r.PrivateKey, Passphrase: r.Passphrase, Config: r.Config}
-	if m.Kind == secrets.KindTOTP {
+	if m.Kind == secrets.KindTOTP || m.Kind == secrets.KindPassword && r.TotpSet {
+		// An empty secret on a password removes its 2FA (Prepare).
 		d.TOTP = &secrets.TOTP{Secret: r.TotpSecret, Algorithm: r.TotpAlgorithm, Digits: int(r.TotpDigits), Period: int(r.TotpPeriod)}
 		d.RecoveryCodes = r.RecoveryCodes
 	}
+	if m.Kind == secrets.KindPassword && r.ServerSet {
+		m.ServerID = r.ServerId
+	}
+	return m, d
+}
+
+// keepLinks carries a stored password's 2FA and server link over a
+// request that did not set them.
+func keepLinks(r *pb.SecretEntry, m *secrets.Meta, d *secrets.Data, stored func(id string) (secrets.Entry, error)) {
+	if m.Kind != secrets.KindPassword || r.Id == "" || r.TotpSet && r.ServerSet {
+		return
+	}
+	old, err := stored(r.Id)
+	if err != nil || old.Kind != secrets.KindPassword {
+		return
+	}
+	if !r.TotpSet {
+		d.TOTP, d.RecoveryCodes = old.Data.TOTP, old.Data.RecoveryCodes
+	}
+	if !r.ServerSet {
+		m.ServerID = old.ServerID
+	}
+}
+
+func (s *Service) PutSecret(ctx context.Context, r *pb.SecretEntry) (*pb.SecretEntry, error) {
+	e, err := s.engine()
+	if err != nil {
+		return nil, err
+	}
+	m, d := entryFromPB(r)
+	keepLinks(r, &m, &d, e.OpenSecret)
 	if g := r.Generate; g != nil {
 		if r.Id != "" {
 			return nil, status.Error(codes.InvalidArgument, "a key is generated only for a new entry")
@@ -207,6 +239,31 @@ func (s *Service) PutSecret(ctx context.Context, r *pb.SecretEntry) (*pb.SecretE
 		}
 	}
 	en, err := e.PutSecret(ctx, r.Id, r.Version, m, d)
+	if err != nil {
+		return nil, toStatus(err)
+	}
+	s.secretsChanged()
+	return secretToPB(en), nil
+}
+
+func (s *Service) MergeSecrets(ctx context.Context, r *pb.MergeSecretsRequest) (*pb.SecretEntry, error) {
+	e, err := s.engine()
+	if err != nil {
+		return nil, err
+	}
+	into := r.Into
+	if into == nil || into.Id == "" || into.Version == "" || r.FromId == "" || r.FromVersion == "" {
+		return nil, status.Error(codes.InvalidArgument, "both entries and their versions are needed")
+	}
+	m, d := entryFromPB(into)
+	// Without totp_set the engine takes the other entry's 2FA, so only
+	// the server link is filled in from the stored password here.
+	if !into.ServerSet {
+		if old, err := e.OpenSecret(into.Id); err == nil {
+			m.ServerID = old.ServerID
+		}
+	}
+	en, err := e.MergeSecrets(ctx, into.Id, into.Version, m, d, r.FromId, r.FromVersion)
 	if err != nil {
 		return nil, toStatus(err)
 	}

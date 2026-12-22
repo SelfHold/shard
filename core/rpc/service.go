@@ -247,7 +247,8 @@ func toStatus(err error) error {
 		return status.Error(codes.PermissionDenied, err.Error())
 	case errors.As(err, &le):
 		return status.Error(codes.Aborted, err.Error())
-	case errors.Is(err, engine.ErrIsDir), errors.Is(err, engine.ErrNotDir), errors.Is(err, engine.ErrNotEmpty):
+	case errors.Is(err, engine.ErrIsDir), errors.Is(err, engine.ErrNotDir), errors.Is(err, engine.ErrNotEmpty),
+		errors.Is(err, engine.ErrSecretChanged):
 		return status.Error(codes.FailedPrecondition, err.Error())
 	case errors.Is(err, secrets.ErrInvalid):
 		return status.Error(codes.InvalidArgument, err.Error())

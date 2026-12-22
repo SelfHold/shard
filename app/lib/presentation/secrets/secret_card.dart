@@ -126,11 +126,14 @@ class _SecretCardState extends State<_SecretCard> {
 
   bool get _isTotp => widget.entry.kind == pb.SecretKind.SECRET_TOTP;
 
+  /// A 2FA entry, or an account: a password with its 2FA codes.
+  bool get _hasTotp => _isTotp || widget.entry.hasTotp;
+
   @override
   void initState() {
     super.initState();
     _core = context.read<CoreCubit>();
-    if (_isTotp) _codes = TotpCodes(_core.api);
+    if (_hasTotp) _codes = TotpCodes(_core.api);
     _open();
   }
 
@@ -278,7 +281,12 @@ class _SecretCardState extends State<_SecretCard> {
             meta.kind != pb.SecretKind.SECRET_SERVER &&
             meta.kind != pb.SecretKind.SECRET_VPN)
           HmField('URL', _Link(meta.url)),
-        if (meta.kind == pb.SecretKind.SECRET_SERVER) ..._serverFields(meta),
+        if (meta.serverId.isNotEmpty)
+          HmField(tr('Server', 'Сервер'), Text(_titleOf(meta.serverId))),
+        if (meta.kind == pb.SecretKind.SECRET_SERVER) ...[
+          ..._serverFields(meta),
+          HmField(tr('Passwords on it', 'Пароли на нём'), _linked(meta)),
+        ],
         if (meta.kind == pb.SecretKind.SECRET_SSH ||
             meta.kind == pb.SecretKind.SECRET_GPG) ...[
           if (meta.kind == pb.SecretKind.SECRET_GPG && meta.comment.isNotEmpty)
@@ -361,9 +369,9 @@ class _SecretCardState extends State<_SecretCard> {
               tr('Kept by apps', 'Хранят приложения'),
               Text(e.server.extraKeys.join(', '), style: HmText.small),
             ),
-          if (_isTotp) ...[
+          if (_hasTotp) ...[
             HmField(
-              tr('Code', 'Код'),
+              _isTotp ? tr('Code', 'Код') : tr('2FA code', '2FA-код'),
               TotpCodeView(codes: _codes!, id: meta.id, large: true),
             ),
             HmField(
@@ -488,6 +496,25 @@ extension on _SecretCardState {
           ),
         ),
     ];
+  }
+
+  /// The passwords of services on this server.
+  Widget _linked(pb.SecretEntry server) {
+    final linked = widget.entries.where((x) => x.serverId == server.id);
+    if (linked.isEmpty) {
+      return Text(
+        tr('None', 'Нет'),
+        style: HmText.body.copyWith(color: HmColors.muted),
+      );
+    }
+    return Wrap(
+      spacing: 6,
+      runSpacing: 4,
+      children: [
+        for (final x in linked)
+          HmBadge(x.title, tone: x.hasTotp ? HmTone.accent : HmTone.info),
+      ],
+    );
   }
 
   /// The servers that log in with this SSH key.

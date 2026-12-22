@@ -133,6 +133,9 @@ class _EditorState extends State<_Editor> {
   pb.ServerProtocol _protocol = pb.ServerProtocol.SERVER_PROTOCOL_SSH;
   String _sshKeyId = '';
   String _jumpId = '';
+  // Password: the server it belongs to, and whether it carries 2FA.
+  String _serverId = '';
+  bool _withTotp = false;
   String? _hostError;
   String _algorithm = 'SHA1';
   int _digits = 6;
@@ -161,6 +164,10 @@ class _EditorState extends State<_Editor> {
   bool get _isVpn => _kind == pb.SecretKind.SECRET_VPN;
   bool get _isTotp => _kind == pb.SecretKind.SECRET_TOTP;
   bool get _isServer => _kind == pb.SecretKind.SECRET_SERVER;
+  bool get _isPassword => _kind == pb.SecretKind.SECRET_PASSWORD;
+
+  /// The 2FA fields are filled: a 2FA entry, or a password with its 2FA.
+  bool get _totpOn => _isTotp || _isPassword && _withTotp;
   bool get _isRdp => _protocol == pb.ServerProtocol.SERVER_PROTOCOL_RDP;
   bool get _isUri =>
       _totpSecret.text.trim().toLowerCase().startsWith('otpauth:');
@@ -194,6 +201,8 @@ class _EditorState extends State<_Editor> {
       if (e.totpAlgorithm.isNotEmpty) _algorithm = e.totpAlgorithm;
       if (e.totpDigits > 0) _digits = e.totpDigits;
       if (e.totpPeriod > 0) _period = e.totpPeriod;
+      _serverId = e.serverId;
+      _withTotp = e.hasTotp;
       if (e.hasServer()) {
         final sv = e.server;
         _folder.text = sv.folder;
@@ -205,7 +214,7 @@ class _EditorState extends State<_Editor> {
         _jumpId = sv.jumpServerId;
       }
       if (_isKey || _isVpn) _derive();
-      if (_isTotp) _check();
+      if (_totpOn) _check();
     }
   }
 
@@ -330,7 +339,7 @@ class _EditorState extends State<_Editor> {
       _saveError = null;
     });
     if (_hostError != null) return null;
-    if (_isTotp && _totpSecret.text.trim().isEmpty) {
+    if (_totpOn && _totpSecret.text.trim().isEmpty) {
       setState(
         () => _totpError = tr(
           'Paste the secret key or the otpauth:// link',
@@ -405,13 +414,18 @@ class _EditorState extends State<_Editor> {
           : null,
       comment: _kind == pb.SecretKind.SECRET_SSH ? _comment.text.trim() : '',
       network: _kind == pb.SecretKind.SECRET_WEB3 ? _network : null,
-      totpSecret: _isTotp ? _totpSecret.text.trim() : null,
-      totpAlgorithm: _isTotp ? _algorithm : null,
-      totpDigits: _isTotp ? _digits : null,
-      totpPeriod: _isTotp ? _period : null,
-      recoveryCodes: _isTotp && _recovery.text.trim().isNotEmpty
+      totpSecret: _totpOn ? _totpSecret.text.trim() : null,
+      totpAlgorithm: _totpOn ? _algorithm : null,
+      totpDigits: _totpOn ? _digits : null,
+      totpPeriod: _totpOn ? _period : null,
+      recoveryCodes: _totpOn && _recovery.text.trim().isNotEmpty
           ? [_recovery.text]
           : null,
+      // A password always says what it has: switching 2FA off or
+      // choosing no server removes them.
+      totpSet: _isPassword ? true : null,
+      serverId: _isPassword ? _serverId : null,
+      serverSet: _isPassword ? true : null,
       server: _isServer
           ? pb.SecretServer(
               folder: _folder.text.trim(),
@@ -781,7 +795,47 @@ class _EditorState extends State<_Editor> {
     gap,
   ];
 
-  List<Widget> _totpFields(Widget gap) {
+  /// A password's server and 2FA: an account.
+  List<Widget> _accountFields(Widget gap) {
+    final servers = {
+      for (final e in widget.entries)
+        if (e.kind == pb.SecretKind.SECRET_SERVER) e.id: e.title,
+    };
+    if (_serverId.isNotEmpty && !servers.containsKey(_serverId)) {
+      servers[_serverId] = tr('(missing server)', '(сервера нет)');
+    }
+    return [
+      if (servers.isNotEmpty) ...[
+        HmSelect<String>(
+          label: tr('Server', 'Сервер'),
+          hint: tr(
+            'The server this service runs on: the password is shown under it',
+            'Сервер, на котором работает этот сервис: пароль показывается под ним',
+          ),
+          options: {'': tr('None', 'Нет'), ...servers},
+          value: _serverId,
+          onChanged: (v) => setState(() => _serverId = v),
+        ),
+        gap,
+      ],
+      HmToggleRow(
+        label: tr('Two-factor codes (2FA)', 'Двухфакторные коды (2FA)'),
+        hint: tr(
+          'Keep the 2FA of this login with its password',
+          'Хранить 2FA этого входа вместе с паролем',
+        ),
+        value: _withTotp,
+        onChanged: (v) {
+          setState(() => _withTotp = v);
+          if (v) _checkSoon();
+        },
+      ),
+      gap,
+      if (_withTotp) ..._totpFields(gap, account: false),
+    ];
+  }
+
+  List<Widget> _totpFields(Widget gap, {bool account = true}) {
     final p = _preview;
     final codes = p?.recoveryCodes ?? const <String>[];
     void param(VoidCallback f) {
@@ -790,13 +844,15 @@ class _EditorState extends State<_Editor> {
     }
 
     return [
-      HmTextField(
-        label: tr('Account', 'Аккаунт'),
-        controller: _username,
-        identifier: true,
-        placeholder: 'user@example.com',
-      ),
-      gap,
+      if (account) ...[
+        HmTextField(
+          label: tr('Account', 'Аккаунт'),
+          controller: _username,
+          identifier: true,
+          placeholder: 'user@example.com',
+        ),
+        gap,
+      ],
       HmTextField(
         label: tr('Secret key', 'Секретный ключ'),
         required: true,
@@ -1009,6 +1065,7 @@ class _EditorState extends State<_Editor> {
             keyboard: TextInputType.url,
           ),
           gap,
+          ..._accountFields(gap),
           ..._labelFields(gap),
         ],
         if (_kind == pb.SecretKind.SECRET_WEB3) ...[

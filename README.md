@@ -141,6 +141,14 @@ file → FastCDC chunks (~4 MB; small files are packed together)
   every device. "Import from link" takes `otpauth://totp/…` links (several at once) and
   Google Authenticator exports (`otpauth-migration://`, every part of the export; the core
   expands them in `ReadTotpLinks`); HOTP is not supported.
+- **Accounts.** A password can carry its own 2FA codes and recovery codes, and can be
+  linked to the server whose service it logs in to. "Merge" (on a row, or with two rows
+  ticked) joins entries in one commit (`MergeSecrets`): a second password or a 2FA record
+  is folded into the password and removed, asking which value to keep where the two
+  differ; a server is only linked. The account shows its live code in the password list
+  and in the 2FA list; a server row expands to the passwords linked to it. What a browser
+  keeps with a login and the labels of apps are united, so connected apps see the same
+  login as before.
 - **Import from other password managers** ("Import" in the safe, `ImportSecrets`): a
   KeePass database (`.kdbx` 3/4 with password and optional key file; the recycle bin is
   skipped), KeePass XML, Bitwarden unencrypted JSON, and CSV exports of KeePass,

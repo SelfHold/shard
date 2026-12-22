@@ -3,6 +3,10 @@
 // and two-factor (TOTP) logins with their recovery codes, sorted into
 // groups.
 //
+// A password may carry two-factor codes of its own (an account: the
+// password and its 2FA in one entry) and may name the server whose
+// service it logs in to (Meta.ServerID).
+//
 // A record is stored as an index.OpSecret in the devices' journals, so it
 // syncs like the file tree. Its two parts are sealed with their own keys
 // derived from the vault master key:
@@ -77,9 +81,16 @@ type Meta struct {
 	Comment     string  `json:"comment,omitempty"`     // SSH public key comment; GPG user id, VPN label (derived)
 	// How many recovery codes are left (TOTP), so a list can warn when
 	// they run out without opening Data.
-	RecoveryLeft int       `json:"recovery_left,omitempty"`
-	Created      time.Time `json:"created"`
-	Updated      time.Time `json:"updated"`
+	RecoveryLeft int `json:"recovery_left,omitempty"`
+	// HasTOTP: Data.TOTP is set (KindTOTP, or a password that carries its
+	// two-factor codes). Derived by Prepare.
+	HasTOTP bool `json:"has_totp,omitempty"`
+	// ServerID links a password to the KindServer entry it belongs to (a
+	// service running on that server). Passwords only; an id that is not a
+	// server is dropped when the entry is saved.
+	ServerID string    `json:"server_id,omitempty"`
+	Created  time.Time `json:"created"`
+	Updated  time.Time `json:"updated"`
 	// When the password last changed (unix ms; 0 = not known).
 	PasswordChangedMs int64       `json:"password_changed_ms,omitempty"`
 	Login             *LoginMeta  `json:"login,omitempty"`
@@ -234,12 +245,31 @@ func (k Keys) OpenGroup(s index.Secret) (Group, error) {
 // A TOTP entry's secret may be an otpauth:// URI: it is replaced by the
 // base32 key, and the URI's issuer and account fill an empty title and
 // login. Its recovery codes are parsed (ParseRecoveryCodes) from
-// whatever was pasted. Prepare of a prepared entry changes nothing.
+// whatever was pasted. A password may carry a TOTP too (an account); one
+// with an empty secret is dropped. Prepare of a prepared entry changes
+// nothing.
 func Prepare(m *Meta, d *Data) error {
-	if m.Kind != KindTOTP {
+	if m.Kind == KindPassword && d.TOTP != nil && strings.TrimSpace(d.TOTP.Secret) == "" {
+		d.TOTP = nil
+	}
+	switch {
+	case m.Kind == KindTOTP:
+		if err := prepareTOTP(m, d); err != nil {
+			return err
+		}
+		d.Password, d.PrivateKey, d.Passphrase, m.Comment = "", "", "", ""
+	case m.Kind == KindPassword && d.TOTP != nil:
+		if err := prepareTOTP(m, d); err != nil {
+			return err
+		}
+	default:
 		d.TOTP, d.RecoveryCodes, m.RecoveryLeft = nil, nil, 0
-	} else if err := prepareTOTP(m, d); err != nil {
-		return err
+	}
+	m.HasTOTP = d.TOTP != nil
+	if m.Kind != KindPassword {
+		m.ServerID = ""
+	} else if len(m.ServerID) > maxServerID {
+		return invalid("server id is too long")
 	}
 	if m.Kind == KindNeverSave {
 		// A site, never a secret.
@@ -392,7 +422,6 @@ func prepareTOTP(m *Meta, d *Data) error {
 	if strings.TrimSpace(m.Username) == "" {
 		m.Username = info.Account
 	}
-	d.Password, d.PrivateKey, d.Passphrase, m.Comment = "", "", "", ""
 	d.RecoveryCodes = ParseRecoveryCodes(strings.Join(d.RecoveryCodes, "\n"))
 	if len(d.RecoveryCodes) > maxRecoveryCodes {
 		return invalidf("more than %d recovery codes", maxRecoveryCodes)

@@ -384,6 +384,18 @@ class ShardClient extends $grpc.Client {
     return $createUnaryCall(_$deleteSecrets, request, options: options);
   }
 
+  /// Joins two entries into an account, in one commit: a password or a
+  /// 2FA entry is folded into a password and removed; a server is linked
+  /// to the password (server_id) and stays. FAILED_PRECONDITION when
+  /// either entry changed after it was opened. Returns the password
+  /// without secrets.
+  $grpc.ResponseFuture<$0.SecretEntry> mergeSecrets(
+    $0.MergeSecretsRequest request, {
+    $grpc.CallOptions? options,
+  }) {
+    return $createUnaryCall(_$mergeSecrets, request, options: options);
+  }
+
   $grpc.ResponseFuture<$0.SecretGroup> putSecretGroup(
     $0.SecretGroup request, {
     $grpc.CallOptions? options,
@@ -709,6 +721,11 @@ class ShardClient extends $grpc.Client {
           '/selfhold.shard.v1.Shard/DeleteSecrets',
           ($0.DeleteSecretsRequest value) => value.writeToBuffer(),
           $0.SecretsChangedReply.fromBuffer);
+  static final _$mergeSecrets =
+      $grpc.ClientMethod<$0.MergeSecretsRequest, $0.SecretEntry>(
+          '/selfhold.shard.v1.Shard/MergeSecrets',
+          ($0.MergeSecretsRequest value) => value.writeToBuffer(),
+          $0.SecretEntry.fromBuffer);
   static final _$putSecretGroup =
       $grpc.ClientMethod<$0.SecretGroup, $0.SecretGroup>(
           '/selfhold.shard.v1.Shard/PutSecretGroup',
@@ -1112,6 +1129,14 @@ abstract class ShardServiceBase extends $grpc.Service {
             ($core.List<$core.int> value) =>
                 $0.DeleteSecretsRequest.fromBuffer(value),
             ($0.SecretsChangedReply value) => value.writeToBuffer()));
+    $addMethod($grpc.ServiceMethod<$0.MergeSecretsRequest, $0.SecretEntry>(
+        'MergeSecrets',
+        mergeSecrets_Pre,
+        false,
+        false,
+        ($core.List<$core.int> value) =>
+            $0.MergeSecretsRequest.fromBuffer(value),
+        ($0.SecretEntry value) => value.writeToBuffer()));
     $addMethod($grpc.ServiceMethod<$0.SecretGroup, $0.SecretGroup>(
         'PutSecretGroup',
         putSecretGroup_Pre,
@@ -1574,6 +1599,14 @@ abstract class ShardServiceBase extends $grpc.Service {
 
   $async.Future<$0.SecretsChangedReply> deleteSecrets(
       $grpc.ServiceCall call, $0.DeleteSecretsRequest request);
+
+  $async.Future<$0.SecretEntry> mergeSecrets_Pre($grpc.ServiceCall $call,
+      $async.Future<$0.MergeSecretsRequest> $request) async {
+    return mergeSecrets($call, await $request);
+  }
+
+  $async.Future<$0.SecretEntry> mergeSecrets(
+      $grpc.ServiceCall call, $0.MergeSecretsRequest request);
 
   $async.Future<$0.SecretGroup> putSecretGroup_Pre(
       $grpc.ServiceCall $call, $async.Future<$0.SecretGroup> $request) async {

@@ -4030,6 +4030,10 @@ class SecretEntry extends $pb.GeneratedMessage {
     $core.bool? labelsSet,
     GenerateKey? generate,
     $core.String? config,
+    $core.bool? hasTotp,
+    $core.String? serverId,
+    $core.bool? totpSet,
+    $core.bool? serverSet,
   }) {
     final result = SecretEntry._();
     if (id != null) result.id = id;
@@ -4065,6 +4069,10 @@ class SecretEntry extends $pb.GeneratedMessage {
     if (labelsSet != null) result.labelsSet = labelsSet;
     if (generate != null) result.generate = generate;
     if (config != null) result.config = config;
+    if (hasTotp != null) result.hasTotp = hasTotp;
+    if (serverId != null) result.serverId = serverId;
+    if (totpSet != null) result.totpSet = totpSet;
+    if (serverSet != null) result.serverSet = serverSet;
     return result;
   }
 
@@ -4123,6 +4131,10 @@ class SecretEntry extends $pb.GeneratedMessage {
     ..aOM<GenerateKey>(33, _omitFieldNames ? '' : 'generate',
         subBuilder: GenerateKey.$_createMessage)
     ..aOS(34, _omitFieldNames ? '' : 'config')
+    ..aOB(35, _omitFieldNames ? '' : 'hasTotp')
+    ..aOS(36, _omitFieldNames ? '' : 'serverId')
+    ..aOB(37, _omitFieldNames ? '' : 'totpSet')
+    ..aOB(38, _omitFieldNames ? '' : 'serverSet')
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -4451,6 +4463,137 @@ class SecretEntry extends $pb.GeneratedMessage {
   $core.bool hasConfig() => $_has(32);
   @$pb.TagNumber(34)
   void clearConfig() => $_clearField(34);
+
+  /// PASSWORD: it carries two-factor codes too (an account); the totp_*
+  /// and recovery fields then hold them. Listed, read only.
+  @$pb.TagNumber(35)
+  $core.bool get hasTotp => $_getBF(33);
+  @$pb.TagNumber(35)
+  set hasTotp($core.bool value) => $_setBool(33, value);
+  @$pb.TagNumber(35)
+  $core.bool hasHasTotp() => $_has(33);
+  @$pb.TagNumber(35)
+  void clearHasTotp() => $_clearField(35);
+
+  /// PASSWORD: the SERVER entry whose service it logs in to. Listed.
+  @$pb.TagNumber(36)
+  $core.String get serverId => $_getSZ(34);
+  @$pb.TagNumber(36)
+  set serverId($core.String value) => $_setString(34, value);
+  @$pb.TagNumber(36)
+  $core.bool hasServerId() => $_has(34);
+  @$pb.TagNumber(36)
+  void clearServerId() => $_clearField(36);
+
+  /// PutSecret of a PASSWORD: true replaces its 2FA with the totp_* and
+  /// recovery fields (an empty secret removes it); false keeps the stored.
+  @$pb.TagNumber(37)
+  $core.bool get totpSet => $_getBF(35);
+  @$pb.TagNumber(37)
+  set totpSet($core.bool value) => $_setBool(35, value);
+  @$pb.TagNumber(37)
+  $core.bool hasTotpSet() => $_has(35);
+  @$pb.TagNumber(37)
+  void clearTotpSet() => $_clearField(37);
+
+  /// PutSecret of a PASSWORD: true replaces server_id; false keeps it.
+  @$pb.TagNumber(38)
+  $core.bool get serverSet => $_getBF(36);
+  @$pb.TagNumber(38)
+  set serverSet($core.bool value) => $_setBool(36, value);
+  @$pb.TagNumber(38)
+  $core.bool hasServerSet() => $_has(36);
+  @$pb.TagNumber(38)
+  void clearServerSet() => $_clearField(38);
+}
+
+class MergeSecretsRequest extends $pb.GeneratedMessage {
+  factory MergeSecretsRequest({
+    SecretEntry? into,
+    $core.String? fromId,
+    $core.String? fromVersion,
+  }) {
+    final result = MergeSecretsRequest._();
+    if (into != null) result.into = into;
+    if (fromId != null) result.fromId = fromId;
+    if (fromVersion != null) result.fromVersion = fromVersion;
+    return result;
+  }
+
+  MergeSecretsRequest._();
+
+  factory MergeSecretsRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MergeSecretsRequest()..mergeFromBuffer(data, registry);
+  factory MergeSecretsRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      MergeSecretsRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'MergeSecretsRequest',
+      package:
+          const $pb.PackageName(_omitMessageNames ? '' : 'selfhold.shard.v1'),
+      createEmptyInstance: MergeSecretsRequest.$_createMessage)
+    ..aOM<SecretEntry>(1, _omitFieldNames ? '' : 'into',
+        subBuilder: SecretEntry.$_createMessage)
+    ..aOS(2, _omitFieldNames ? '' : 'fromId')
+    ..aOS(3, _omitFieldNames ? '' : 'fromVersion')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MergeSecretsRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  MergeSecretsRequest copyWith(void Function(MergeSecretsRequest) updates) =>
+      super.copyWith((message) => updates(message as MergeSecretsRequest))
+          as MergeSecretsRequest;
+
+  @$core.override
+  $pb.BuilderInfo get info_ => _i;
+
+  @$core.pragma('dart2js:noInline')
+  @$core
+      .Deprecated('Use MergeSecretsRequest() / MergeSecretsRequest.new instead')
+  static MergeSecretsRequest create() => MergeSecretsRequest._();
+  static $pb.GeneratedMessage $_createMessage() => MergeSecretsRequest._();
+  @$core.override
+  MergeSecretsRequest createEmptyInstance() => MergeSecretsRequest._();
+  @$core.pragma('dart2js:noInline')
+  static MergeSecretsRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<MergeSecretsRequest>(
+          MergeSecretsRequest.$_createMessage);
+  static MergeSecretsRequest? _defaultInstance;
+
+  /// The password that stays, with the fields the user settled on and the
+  /// version that was opened. totp_set / server_set as in PutSecret; without
+  /// totp_set the 2FA of the other entry is taken, if it has one.
+  @$pb.TagNumber(1)
+  SecretEntry get into => $_getN(0);
+  @$pb.TagNumber(1)
+  set into(SecretEntry value) => $_setField(1, value);
+  @$pb.TagNumber(1)
+  $core.bool hasInto() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearInto() => $_clearField(1);
+  @$pb.TagNumber(1)
+  SecretEntry ensureInto() => $_ensure(0);
+
+  @$pb.TagNumber(2)
+  $core.String get fromId => $_getSZ(1);
+  @$pb.TagNumber(2)
+  set fromId($core.String value) => $_setString(1, value);
+  @$pb.TagNumber(2)
+  $core.bool hasFromId() => $_has(1);
+  @$pb.TagNumber(2)
+  void clearFromId() => $_clearField(2);
+
+  @$pb.TagNumber(3)
+  $core.String get fromVersion => $_getSZ(2);
+  @$pb.TagNumber(3)
+  set fromVersion($core.String value) => $_setString(2, value);
+  @$pb.TagNumber(3)
+  $core.bool hasFromVersion() => $_has(2);
+  @$pb.TagNumber(3)
+  void clearFromVersion() => $_clearField(3);
 }
 
 class GenerateKey extends $pb.GeneratedMessage {

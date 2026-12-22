@@ -89,6 +89,12 @@ service Shard {
   // left out; a move also skips those already in the group.
   rpc MoveSecrets(MoveSecretsRequest) returns (SecretsChangedReply);
   rpc DeleteSecrets(DeleteSecretsRequest) returns (SecretsChangedReply);
+  // Joins two entries into an account, in one commit: a password or a
+  // 2FA entry is folded into a password and removed; a server is linked
+  // to the password (server_id) and stays. FAILED_PRECONDITION when
+  // either entry changed after it was opened. Returns the password
+  // without secrets.
+  rpc MergeSecrets(MergeSecretsRequest) returns (SecretEntry);
   rpc PutSecretGroup(SecretGroup) returns (SecretGroup);
   // Entries of a removed group stay, without a group.
   rpc DeleteSecretGroup(IdRequest) returns (Empty);
@@ -548,6 +554,25 @@ message SecretEntry {
   // passphrase an SSH or GPG key is encrypted with it.
   GenerateKey generate = 33;
   string config = 34; // VPN: text of the file, or the vpn:// key. Secret field.
+  // PASSWORD: it carries two-factor codes too (an account); the totp_*
+  // and recovery fields then hold them. Listed, read only.
+  bool has_totp = 35;
+  // PASSWORD: the SERVER entry whose service it logs in to. Listed.
+  string server_id = 36;
+  // PutSecret of a PASSWORD: true replaces its 2FA with the totp_* and
+  // recovery fields (an empty secret removes it); false keeps the stored.
+  bool totp_set = 37;
+  // PutSecret of a PASSWORD: true replaces server_id; false keeps it.
+  bool server_set = 38;
+}
+
+message MergeSecretsRequest {
+  // The password that stays, with the fields the user settled on and the
+  // version that was opened. totp_set / server_set as in PutSecret; without
+  // totp_set the 2FA of the other entry is taken, if it has one.
+  SecretEntry into = 1;
+  string from_id = 2;      // PASSWORD, TOTP or SERVER
+  string from_version = 3; // the version that was opened
 }
 
 enum KeyAlgorithm {

@@ -58,6 +58,7 @@ class HmTable<T> extends StatefulWidget {
     this.header,
     this.isPicked,
     this.onPick,
+    this.detail,
   }) : assert((isPicked == null) == (onPick == null));
 
   final List<T> items;
@@ -79,6 +80,11 @@ class HmTable<T> extends StatefulWidget {
   /// controls on phones) has one for all [items], on every page.
   final bool Function(T)? isPicked;
   final void Function(List<T> items, bool picked)? onPick;
+
+  /// What an expanded row shows under itself (null: nothing). The caller
+  /// keeps which rows are expanded and puts the toggle into a cell or
+  /// the row's actions.
+  final Widget? Function(T)? detail;
 
   @override
   State<HmTable<T>> createState() => _HmTableState<T>();
@@ -280,7 +286,7 @@ class _HmTableState<T> extends State<HmTable<T>> {
         if (widget.loading || rows.isEmpty)
           _state()
         else
-          for (final (i, item) in rows.indexed)
+          for (final (i, item) in rows.indexed) ...[
             _GridRow(
               last: i == rows.length - 1,
               status: widget.rowStatus?.call(item),
@@ -305,8 +311,24 @@ class _HmTableState<T> extends State<HmTable<T>> {
                   ),
               ],
             ),
+            ?_detail(item, last: i == rows.length - 1),
+          ],
         if (all.length > _perPage) _pagination(all.length, pages),
       ],
+    );
+  }
+
+  /// The expanded part of a row, indented past the checkbox.
+  Widget? _detail(T item, {required bool last}) {
+    final d = widget.detail?.call(item);
+    if (d == null) return null;
+    return Container(
+      padding: EdgeInsets.fromLTRB(widget.onPick != null ? 60 : 16, 4, 16, 12),
+      decoration: BoxDecoration(
+        color: HmColors.tint(HmColors.accent, HmColors.subtle),
+        border: Border(bottom: last ? BorderSide.none : BorderSide(color: HmColors.tint(HmColors.border, 0.5))),
+      ),
+      child: d,
     );
   }
 
@@ -383,6 +405,7 @@ class _HmTableState<T> extends State<HmTable<T>> {
               status: widget.rowStatus?.call(item),
               picked: widget.isPicked?.call(item) ?? false,
               pick: _pick(item),
+              detail: widget.detail?.call(item),
             ),
           ),
         if (shown.length < all.length)
@@ -482,7 +505,16 @@ class _GridRowState extends State<_GridRow> {
 }
 
 class _Card<T> extends StatelessWidget {
-  const _Card({required this.item, required this.columns, this.onTap, this.actions, this.status, this.picked = false, this.pick});
+  const _Card({
+    required this.item,
+    required this.columns,
+    this.onTap,
+    this.actions,
+    this.status,
+    this.picked = false,
+    this.pick,
+    this.detail,
+  });
 
   final T item;
   final List<HmColumn<T>> columns;
@@ -491,6 +523,7 @@ class _Card<T> extends StatelessWidget {
   final HmStatus? status;
   final bool picked;
   final Widget? pick; // the checkbox
+  final Widget? detail; // an expanded row
 
   @override
   Widget build(BuildContext context) {
@@ -544,6 +577,12 @@ class _Card<T> extends StatelessWidget {
                 ),
               ],
               if (acts.isNotEmpty) ...[const SizedBox(height: 4), Wrap(alignment: WrapAlignment.end, spacing: 8, children: acts)],
+              if (detail != null) ...[
+                const SizedBox(height: 8),
+                Container(height: 1, color: HmColors.border),
+                const SizedBox(height: 8),
+                detail!,
+              ],
             ],
           ),
         ),

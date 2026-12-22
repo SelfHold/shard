@@ -1114,6 +1114,10 @@ const SecretEntry$json = {
       '10': 'generate'
     },
     {'1': 'config', '3': 34, '4': 1, '5': 9, '10': 'config'},
+    {'1': 'has_totp', '3': 35, '4': 1, '5': 8, '10': 'hasTotp'},
+    {'1': 'server_id', '3': 36, '4': 1, '5': 9, '10': 'serverId'},
+    {'1': 'totp_set', '3': 37, '4': 1, '5': 8, '10': 'totpSet'},
+    {'1': 'server_set', '3': 38, '4': 1, '5': 8, '10': 'serverSet'},
   ],
   '3': [SecretEntry_LabelsEntry$json],
 };
@@ -1150,8 +1154,33 @@ final $typed_data.Uint8List secretEntryDescriptor = $convert.base64Decode(
     'ZsYWJlbHMYHyADKAsyKi5zZWxmaG9sZC5zaGFyZC52MS5TZWNyZXRFbnRyeS5MYWJlbHNFbnRy'
     'eVIGbGFiZWxzEh0KCmxhYmVsc19zZXQYICABKAhSCWxhYmVsc1NldBI6CghnZW5lcmF0ZRghIA'
     'EoCzIeLnNlbGZob2xkLnNoYXJkLnYxLkdlbmVyYXRlS2V5UghnZW5lcmF0ZRIWCgZjb25maWcY'
-    'IiABKAlSBmNvbmZpZxo5CgtMYWJlbHNFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YWx1ZR'
-    'gCIAEoCVIFdmFsdWU6AjgB');
+    'IiABKAlSBmNvbmZpZxIZCghoYXNfdG90cBgjIAEoCFIHaGFzVG90cBIbCglzZXJ2ZXJfaWQYJC'
+    'ABKAlSCHNlcnZlcklkEhkKCHRvdHBfc2V0GCUgASgIUgd0b3RwU2V0Eh0KCnNlcnZlcl9zZXQY'
+    'JiABKAhSCXNlcnZlclNldBo5CgtMYWJlbHNFbnRyeRIQCgNrZXkYASABKAlSA2tleRIUCgV2YW'
+    'x1ZRgCIAEoCVIFdmFsdWU6AjgB');
+
+@$core.Deprecated('Use mergeSecretsRequestDescriptor instead')
+const MergeSecretsRequest$json = {
+  '1': 'MergeSecretsRequest',
+  '2': [
+    {
+      '1': 'into',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.selfhold.shard.v1.SecretEntry',
+      '10': 'into'
+    },
+    {'1': 'from_id', '3': 2, '4': 1, '5': 9, '10': 'fromId'},
+    {'1': 'from_version', '3': 3, '4': 1, '5': 9, '10': 'fromVersion'},
+  ],
+};
+
+/// Descriptor for `MergeSecretsRequest`. Decode as a `google.protobuf.DescriptorProto`.
+final $typed_data.Uint8List mergeSecretsRequestDescriptor = $convert.base64Decode(
+    'ChNNZXJnZVNlY3JldHNSZXF1ZXN0EjIKBGludG8YASABKAsyHi5zZWxmaG9sZC5zaGFyZC52MS'
+    '5TZWNyZXRFbnRyeVIEaW50bxIXCgdmcm9tX2lkGAIgASgJUgZmcm9tSWQSIQoMZnJvbV92ZXJz'
+    'aW9uGAMgASgJUgtmcm9tVmVyc2lvbg==');
 
 @$core.Deprecated('Use generateKeyDescriptor instead')
 const GenerateKey$json = {

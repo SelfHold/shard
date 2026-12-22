@@ -64,6 +64,7 @@ const (
 	Shard_DeleteSecret_FullMethodName      = "/selfhold.shard.v1.Shard/DeleteSecret"
 	Shard_MoveSecrets_FullMethodName       = "/selfhold.shard.v1.Shard/MoveSecrets"
 	Shard_DeleteSecrets_FullMethodName     = "/selfhold.shard.v1.Shard/DeleteSecrets"
+	Shard_MergeSecrets_FullMethodName      = "/selfhold.shard.v1.Shard/MergeSecrets"
 	Shard_PutSecretGroup_FullMethodName    = "/selfhold.shard.v1.Shard/PutSecretGroup"
 	Shard_DeleteSecretGroup_FullMethodName = "/selfhold.shard.v1.Shard/DeleteSecretGroup"
 	Shard_DeriveKey_FullMethodName         = "/selfhold.shard.v1.Shard/DeriveKey"
@@ -164,6 +165,12 @@ type ShardClient interface {
 	// left out; a move also skips those already in the group.
 	MoveSecrets(ctx context.Context, in *MoveSecretsRequest, opts ...grpc.CallOption) (*SecretsChangedReply, error)
 	DeleteSecrets(ctx context.Context, in *DeleteSecretsRequest, opts ...grpc.CallOption) (*SecretsChangedReply, error)
+	// Joins two entries into an account, in one commit: a password or a
+	// 2FA entry is folded into a password and removed; a server is linked
+	// to the password (server_id) and stays. FAILED_PRECONDITION when
+	// either entry changed after it was opened. Returns the password
+	// without secrets.
+	MergeSecrets(ctx context.Context, in *MergeSecretsRequest, opts ...grpc.CallOption) (*SecretEntry, error)
 	PutSecretGroup(ctx context.Context, in *SecretGroup, opts ...grpc.CallOption) (*SecretGroup, error)
 	// Entries of a removed group stay, without a group.
 	DeleteSecretGroup(ctx context.Context, in *IdRequest, opts ...grpc.CallOption) (*Empty, error)
@@ -680,6 +687,16 @@ func (c *shardClient) DeleteSecrets(ctx context.Context, in *DeleteSecretsReques
 	return out, nil
 }
 
+func (c *shardClient) MergeSecrets(ctx context.Context, in *MergeSecretsRequest, opts ...grpc.CallOption) (*SecretEntry, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SecretEntry)
+	err := c.cc.Invoke(ctx, Shard_MergeSecrets_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *shardClient) PutSecretGroup(ctx context.Context, in *SecretGroup, opts ...grpc.CallOption) (*SecretGroup, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SecretGroup)
@@ -922,6 +939,12 @@ type ShardServer interface {
 	// left out; a move also skips those already in the group.
 	MoveSecrets(context.Context, *MoveSecretsRequest) (*SecretsChangedReply, error)
 	DeleteSecrets(context.Context, *DeleteSecretsRequest) (*SecretsChangedReply, error)
+	// Joins two entries into an account, in one commit: a password or a
+	// 2FA entry is folded into a password and removed; a server is linked
+	// to the password (server_id) and stays. FAILED_PRECONDITION when
+	// either entry changed after it was opened. Returns the password
+	// without secrets.
+	MergeSecrets(context.Context, *MergeSecretsRequest) (*SecretEntry, error)
 	PutSecretGroup(context.Context, *SecretGroup) (*SecretGroup, error)
 	// Entries of a removed group stay, without a group.
 	DeleteSecretGroup(context.Context, *IdRequest) (*Empty, error)
@@ -1104,6 +1127,9 @@ func (UnimplementedShardServer) MoveSecrets(context.Context, *MoveSecretsRequest
 }
 func (UnimplementedShardServer) DeleteSecrets(context.Context, *DeleteSecretsRequest) (*SecretsChangedReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method DeleteSecrets not implemented")
+}
+func (UnimplementedShardServer) MergeSecrets(context.Context, *MergeSecretsRequest) (*SecretEntry, error) {
+	return nil, status.Error(codes.Unimplemented, "method MergeSecrets not implemented")
 }
 func (UnimplementedShardServer) PutSecretGroup(context.Context, *SecretGroup) (*SecretGroup, error) {
 	return nil, status.Error(codes.Unimplemented, "method PutSecretGroup not implemented")
@@ -1967,6 +1993,24 @@ func _Shard_DeleteSecrets_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Shard_MergeSecrets_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MergeSecretsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShardServer).MergeSecrets(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Shard_MergeSecrets_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShardServer).MergeSecrets(ctx, req.(*MergeSecretsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Shard_PutSecretGroup_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SecretGroup)
 	if err := dec(in); err != nil {
@@ -2408,6 +2452,10 @@ var Shard_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteSecrets",
 			Handler:    _Shard_DeleteSecrets_Handler,
+		},
+		{
+			MethodName: "MergeSecrets",
+			Handler:    _Shard_MergeSecrets_Handler,
 		},
 		{
 			MethodName: "PutSecretGroup",

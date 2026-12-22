@@ -8,6 +8,30 @@ Before 1.0.0 the on-storage format and the gRPC API may change between minor ver
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-22
+
+### Added
+
+- **Accounts: a password with its 2FA, linked to a server.** "Merge" joins a password with
+  another password or with a 2FA entry into one account, asking which value to keep for every
+  field the two fill differently (title, login, password, URL, notes, group, 2FA, server); the
+  other entry is removed on all devices. Merging a password with a server links it to the
+  server instead. A password shows its live 2FA code in the list (and is listed among the 2FA
+  codes), the editor can add, change or remove its 2FA and server, and a server row expands to
+  the passwords of the services on it. Edit accounts only on devices with this version: an
+  older one drops the 2FA and the server link when it saves the entry.
+
+### Changed
+
+- **Header buttons in fixed groups**: the transfers pill, the screens, Vault and Lock, and the
+  window buttons, with a separator between the groups (the one after the pill only while it
+  shows).
+
+### Fixed
+
+- **Status bar**: the device, the mount point and the version sit at the right edge, as in
+  Cellar, instead of in the middle of the bar.
+
 ## [0.5.0] - 2026-12-08
 
 ### Added
@@ -182,7 +206,8 @@ First version (not published as a release).
 - **Android:** in-process core (gomobile AAR), foreground sync service and a
   DocumentsProvider that exposes the vault in the system file picker with streamed reads.
 
-[Unreleased]: https://github.com/SelfHold/shard/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/SelfHold/shard/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/SelfHold/shard/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/SelfHold/shard/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/SelfHold/shard/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/SelfHold/shard/compare/v0.3.0...v0.4.0

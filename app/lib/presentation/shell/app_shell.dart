@@ -208,8 +208,10 @@ const _headerGradient = LinearGradient(
   colors: [Color(0x0A00D4FF), Color(0x0000D4FF)], // accent @ 4 % → 0
 );
 
-/// Desktop header: logo, nav links, then the identity anchors —
-/// "Vault" (the profile of this app) and "Lock" (its sign-out).
+/// Desktop header: the logo, then the button groups of manifest § 5.1 —
+/// actions (the transfers pill), screens (nav links), settings (the identity
+/// anchors "Vault" and "Lock") and the window buttons — with a separator
+/// between groups that are shown.
 class _Header extends StatelessWidget {
   const _Header({required this.section, required this.onGo, required this.onLock});
 
@@ -230,22 +232,33 @@ class _Header extends StatelessWidget {
           Text('Shard', style: HmText.logo),
           const Spacer(),
           if (section != null) ...[
-            const TransfersPill(),
-            const SizedBox(width: 12),
-            for (final s in [Section.files, Section.secrets, Section.storages, Section.maintenance, Section.log]) ...[
-              _NavLink(label: s.label, active: section == s, onTap: () => onGo(s)),
-              const SizedBox(width: 12),
+            const TransfersPill(after: _HeaderSeparator()),
+            for (final (i, s) in [Section.files, Section.secrets, Section.storages, Section.maintenance, Section.log].indexed) ...[
+              if (i > 0) const SizedBox(width: 6),
+              _NavLink(icon: s.icon, label: s.label, active: section == s, onTap: () => onGo(s)),
             ],
-            Container(width: 1, height: 18, margin: const EdgeInsets.symmetric(horizontal: 4), color: HmColors.border),
-            const SizedBox(width: 12),
-            _NavLink(label: Section.vault.label, active: true, onTap: () => onGo(Section.vault)),
-            const SizedBox(width: 12),
-            _NavLink(label: tr('Lock', 'Заблокировать'), signOut: true, onTap: onLock),
+            const _HeaderSeparator(),
+            _NavLink(icon: Section.vault.icon, label: Section.vault.label, active: section == Section.vault, onTap: () => onGo(Section.vault)),
+            const SizedBox(width: 6),
+            _NavLink(icon: Icons.lock_outline, label: tr('Lock', 'Заблокировать'), signOut: true, onTap: onLock),
           ],
-          if (DesktopWindow.supported) ...[const SizedBox(width: 12), const _WindowButtons()],
+          if (DesktopWindow.supported) ...[if (section != null) const _HeaderSeparator(), const _WindowButtons()],
         ],
       ),
     ),
+  );
+}
+
+/// The 1 × 18 line between two groups of header buttons.
+class _HeaderSeparator extends StatelessWidget {
+  const _HeaderSeparator();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 1,
+    height: 18,
+    margin: const EdgeInsets.symmetric(horizontal: Hm.gapXxs),
+    color: HmColors.border,
   );
 }
 
@@ -317,9 +330,11 @@ class _WindowButtonState extends State<_WindowButton> {
   }
 }
 
+/// A header pictogram: the section's icon, its name in the tooltip.
 class _NavLink extends StatefulWidget {
-  const _NavLink({required this.label, required this.onTap, this.active = false, this.signOut = false});
+  const _NavLink({required this.icon, required this.label, required this.onTap, this.active = false, this.signOut = false});
 
+  final IconData icon;
   final String label;
   final VoidCallback onTap;
   final bool active;
@@ -337,24 +352,30 @@ class _NavLinkState extends State<_NavLink> {
     final base = widget.signOut ? HmColors.error : HmColors.accent;
     final lit = widget.active || widget.signOut;
     final alpha = (lit ? 0.08 : 0.0) + (_hot ? 0.10 : 0.0);
-    return Semantics(
-      button: true,
-      selected: widget.active,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hot = true),
-        onExit: (_) => setState(() => _hot = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            decoration: BoxDecoration(
-              color: HmColors.tint(base, alpha),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: lit ? HmColors.tint(base, HmColors.ring) : Colors.transparent),
+    return Tooltip(
+      message: widget.label,
+      child: Semantics(
+        button: true,
+        selected: widget.active,
+        label: widget.label,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hot = true),
+          onExit: (_) => setState(() => _hot = false),
+          child: GestureDetector(
+            onTap: widget.onTap,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 150),
+              width: 36,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: HmColors.tint(base, alpha),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: lit ? HmColors.tint(base, HmColors.ring) : Colors.transparent),
+              ),
+              child: Icon(widget.icon, size: 18, color: lit || _hot ? base : HmColors.muted),
             ),
-            child: Text(widget.label.toUpperCase(), style: HmText.nav.copyWith(color: lit || _hot ? base : HmColors.muted)),
           ),
         ),
       ),
@@ -392,14 +413,15 @@ class _MobileHeader extends StatelessWidget {
             const SizedBox(width: 8),
             Text(syncing ? tr('syncing…', 'синхронизация…') : (online ? tr('online', 'в сети') : tr('offline', 'не в сети')), style: HmText.footer),
           ],
-          if (DesktopWindow.supported) ...[const SizedBox(width: 8), const _WindowButtons()],
+          if (DesktopWindow.supported) ...[const _HeaderSeparator(), const _WindowButtons()],
         ],
       ),
     ),
   );
 }
 
-/// Desktop status bar: version and build, online and env pills.
+/// Desktop status bar (24 px, like Cellar's): the core and sync state on the
+/// left, the device, mount point and version on the right.
 class _Footer extends StatelessWidget {
   const _Footer({required this.core});
 
@@ -407,26 +429,54 @@ class _Footer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final device = core.state?.deviceName ?? '';
-    final mount = core.state?.mountPoint ?? '';
+    final st = core.state;
+    final ready = core.conn == Conn.ready;
+    final syncing = ready && core.opening;
+    final (text, color) = switch (core.conn) {
+      Conn.connecting => (tr('Starting…', 'Запуск…'), HmColors.warning),
+      Conn.failed => (core.error ?? tr('No connection to the core', 'Нет связи с ядром'), HmColors.error),
+      Conn.ready when syncing => (tr('Syncing…', 'Синхронизация…'), HmColors.warning),
+      Conn.ready when core.online => (tr('Online', 'В сети'), HmColors.ok),
+      Conn.ready => (tr('Storages unreachable', 'Хранилища недоступны'), HmColors.warning),
+    };
+    final differs = st != null && ready && (st.coreVersion != AppConfig.version || st.coreBuild != AppConfig.buildId)
+        ? tr('Core ${st.coreVersion} ${st.coreBuild} differs from the app', 'Ядро ${st.coreVersion} ${st.coreBuild} не совпадает с приложением')
+        : null;
+    final where = [st?.deviceName ?? '', st?.mountPoint ?? ''].where((e) => e.isNotEmpty).join('  ·  ');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 14),
+      height: 24,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: const BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Color(0x0A00D4FF), Color(0x0000D4FF)]),
+        color: HmColors.surface,
         border: Border(top: BorderSide(color: HmColors.border)),
       ),
-      child: DefaultTextStyle(
-        style: HmText.footer,
-        child: Row(
-          children: [
-            BuildInfo(core: core),
-            const Spacer(),
-            StatusPills(core: core),
-            const Spacer(),
-            if (device.isNotEmpty) Text(device.toUpperCase()),
-            if (mount.isNotEmpty) ...[const Opacity(opacity: 0.4, child: Text('  ·  ')), Text(mount)],
+      child: Row(
+        children: [
+          Icon(Icons.circle, size: 8, color: color),
+          const SizedBox(width: 6),
+          // Not flex: a Flexible here would take half the free space from the
+          // Expanded below and leave the right-hand texts mid-bar.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.4),
+            child: Text(text, style: HmText.footer, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          if (core.conn == Conn.failed) ...[
+            const SizedBox(width: 8),
+            HmButton(tr('Retry', 'Повторить'), small: true, variant: HmVariant.neutral, onPressed: context.read<CoreCubit>().connect),
           ],
-        ),
+          // The only flex child: fills the bar, right-aligned.
+          Expanded(
+            child: Text(where, style: HmText.footer, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right),
+          ),
+          const SizedBox(width: 16),
+          if (differs == null)
+            Text('Shard ${AppConfig.version}', style: HmText.footer)
+          else
+            Tooltip(
+              message: differs,
+              child: Text('Shard ${AppConfig.version}${tr(' · core differs', ' · ядро другое')}', style: HmText.footer.copyWith(color: HmColors.warning)),
+            ),
+        ],
       ),
     );
   }
