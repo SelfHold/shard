@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme/colors.dart';
@@ -59,6 +61,8 @@ class HmTable<T> extends StatefulWidget {
     this.isPicked,
     this.onPick,
     this.detail,
+    this.fill = false,
+    this.scrollController,
   }) : assert((isPicked == null) == (onPick == null));
 
   final List<T> items;
@@ -86,6 +90,15 @@ class HmTable<T> extends StatefulWidget {
   /// the row's actions.
   final Widget? Function(T)? detail;
 
+  /// Desktops: the table sits in a bounded height (an [Expanded]) and only
+  /// its rows scroll; the controls, column headers and pagination stay in
+  /// view. With few rows it is no taller than they are. Phones ignore it.
+  final bool fill;
+
+  /// The rows' scroll position with [fill] (the table keeps its own when
+  /// null); a new page goes back to the top.
+  final ScrollController? scrollController;
+
   @override
   State<HmTable<T>> createState() => _HmTableState<T>();
 }
@@ -97,6 +110,15 @@ class _HmTableState<T> extends State<HmTable<T>> {
   int _perPage = 50;
   int _visible = 60; // phone cards rendered so far
   ValueNotifier<int>? _end;
+  ScrollController? _ownScroll;
+
+  ScrollController get _scroll => widget.scrollController ?? (_ownScroll ??= ScrollController());
+
+  /// Changes the page or its size, and shows the new page from its top.
+  void _turn(VoidCallback change) {
+    setState(change);
+    if (widget.fill && _scroll.hasClients) _scroll.jumpTo(0);
+  }
 
   @override
   void didChangeDependencies() {
@@ -111,6 +133,7 @@ class _HmTableState<T> extends State<HmTable<T>> {
   @override
   void dispose() {
     _end?.removeListener(_more);
+    _ownScroll?.dispose();
     super.dispose();
   }
 
@@ -146,27 +169,31 @@ class _HmTableState<T> extends State<HmTable<T>> {
   @override
   Widget build(BuildContext context) {
     final hm = Hm.of(context);
+    final fill = widget.fill && !hm.mobile;
+    final card = Container(
+      padding: EdgeInsets.all(hm.mobile ? 12 : 20),
+      decoration: BoxDecoration(
+        color: HmColors.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: HmColors.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.header != null) ...[widget.header!, const SizedBox(height: 12)],
+          _controls(hm),
+          const SizedBox(height: 16),
+          hm.mobile ? _cards() : (fill ? Flexible(child: _grid(fill: true)) : _grid()),
+        ],
+      ),
+    );
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.error != null) ...[HmBanner(widget.error!, tone: HmTone.error), SizedBox(height: hm.gapSm)],
-        Container(
-          padding: EdgeInsets.all(hm.mobile ? 12 : 20),
-          decoration: BoxDecoration(
-            color: HmColors.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: HmColors.border),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (widget.header != null) ...[widget.header!, const SizedBox(height: 12)],
-              _controls(hm),
-              const SizedBox(height: 16),
-              hm.mobile ? _cards() : _grid(),
-            ],
-          ),
-        ),
+        fill ? Flexible(child: card) : card,
       ],
     );
   }
@@ -262,12 +289,47 @@ class _HmTableState<T> extends State<HmTable<T>> {
     );
   }
 
-  Widget _grid() {
+  Widget _grid({bool fill = false}) {
     final all = _sorted;
     final pages = (all.length / _perPage).ceil();
     final rows = all.skip(_page * _perPage).take(_perPage).toList();
-    final actionsWidth = widget.actions == null ? 0.0 : 150.0;
+    // Room for the row with the most actions: a button is 24 px wide,
+    // 6 px apart, with 16 px padding on the right; at least 150 px.
+    final actionsWidth = widget.actions == null ? 0.0 : rows.fold(150.0, (w, r) => math.max(w, widget.actions!(r).length * 30.0 + 10));
+    final body = <Widget>[
+      if (widget.loading || rows.isEmpty)
+        _state()
+      else
+        for (final (i, item) in rows.indexed) ...[
+          _GridRow(
+            last: i == rows.length - 1,
+            status: widget.rowStatus?.call(item),
+            onTap: widget.onTap == null ? null : () => widget.onTap!(item),
+            picked: widget.isPicked?.call(item) ?? false,
+            children: [
+              ?_pick(item),
+              for (final c in widget.columns)
+                _cell(c, DefaultTextStyle(style: HmText.body, overflow: TextOverflow.ellipsis, maxLines: 1, child: c.cell(item))),
+              if (widget.actions != null)
+                SizedBox(
+                  width: actionsWidth,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        for (final (j, a) in widget.actions!(item).indexed) ...[if (j > 0) const SizedBox(width: 6), a],
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          ?_detail(item, last: i == rows.length - 1),
+        ],
+    ];
     return Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Container(
@@ -283,36 +345,18 @@ class _HmTableState<T> extends State<HmTable<T>> {
             ],
           ),
         ),
-        if (widget.loading || rows.isEmpty)
-          _state()
-        else
-          for (final (i, item) in rows.indexed) ...[
-            _GridRow(
-              last: i == rows.length - 1,
-              status: widget.rowStatus?.call(item),
-              onTap: widget.onTap == null ? null : () => widget.onTap!(item),
-              picked: widget.isPicked?.call(item) ?? false,
-              children: [
-                ?_pick(item),
-                for (final c in widget.columns)
-                  _cell(c, DefaultTextStyle(style: HmText.body, overflow: TextOverflow.ellipsis, maxLines: 1, child: c.cell(item))),
-                if (widget.actions != null)
-                  SizedBox(
-                    width: actionsWidth,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          for (final (j, a) in widget.actions!(item).indexed) ...[if (j > 0) const SizedBox(width: 6), a],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+        if (fill)
+          Flexible(
+            child: Scrollbar(
+              controller: _scroll,
+              child: SingleChildScrollView(
+                controller: _scroll,
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: body),
+              ),
             ),
-            ?_detail(item, last: i == rows.length - 1),
-          ],
+          )
+        else
+          ...body,
         if (all.length > _perPage) _pagination(all.length, pages),
       ],
     );
@@ -352,7 +396,7 @@ class _HmTableState<T> extends State<HmTable<T>> {
               child: _PageButton(
                 label: '$n',
                 active: n == _perPage,
-                onTap: () => setState(() {
+                onTap: () => _turn(() {
                   _perPage = n;
                   _page = 0;
                 }),
@@ -361,7 +405,7 @@ class _HmTableState<T> extends State<HmTable<T>> {
           const SizedBox(width: 12),
           Text(tr('$from–$to of $total', '$from–$to из $total'), style: HmText.small),
           const Spacer(),
-          _PageButton(label: '‹', onTap: _page == 0 ? null : () => setState(() => _page--)),
+          _PageButton(label: '‹', onTap: _page == 0 ? null : () => _turn(() => _page--)),
           for (final (i, p) in shown.indexed) ...[
             if (i > 0 && p - shown[i - 1] > 1)
               Padding(
@@ -370,11 +414,11 @@ class _HmTableState<T> extends State<HmTable<T>> {
               ),
             Padding(
               padding: const EdgeInsets.only(left: 4),
-              child: _PageButton(label: '${p + 1}', active: p == _page, onTap: () => setState(() => _page = p)),
+              child: _PageButton(label: '${p + 1}', active: p == _page, onTap: () => _turn(() => _page = p)),
             ),
           ],
           const SizedBox(width: 4),
-          _PageButton(label: '›', onTap: _page >= pages - 1 ? null : () => setState(() => _page++)),
+          _PageButton(label: '›', onTap: _page >= pages - 1 ? null : () => _turn(() => _page++)),
         ],
       ),
     );

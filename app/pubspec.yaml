@@ -1,7 +1,7 @@
 name: shard
 description: Shard — encrypted file sync over several cloud storages, without a server.
 publish_to: 'none'
-version: 0.6.0+7
+version: 0.6.1+8
 
 environment:
   sdk: ^3.11.3

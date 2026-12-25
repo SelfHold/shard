@@ -29,13 +29,17 @@ Color statusColor(HmStatus s) => switch (s) {
 /// Card: surface, 12 px radius, no shadow, padding by the caller.
 /// [recessed] steps it down to bg when it sits inside another surface.
 class HmCard extends StatelessWidget {
-  const HmCard({super.key, required this.child, this.padding, this.accent, this.status, this.recessed = false});
+  const HmCard({super.key, required this.child, this.padding, this.accent, this.status, this.recessed = false, this.fill = false});
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
   final HmAccent? accent;
   final HmStatus? status;
   final bool recessed;
+
+  /// In a bounded height: [child] gets at most what is left of it (to
+  /// scroll inside the card), and the card is no taller than its content.
+  final bool fill;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +69,7 @@ class HmCard extends StatelessWidget {
               height: 2,
               decoration: BoxDecoration(gradient: LinearGradient(colors: _gradient(accent!))),
             ),
-          body,
+          fill ? Flexible(child: body) : body,
         ],
       ),
     );

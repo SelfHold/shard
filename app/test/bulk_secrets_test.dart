@@ -26,14 +26,11 @@ class _Api extends Fake implements pb.ShardClient {
   ];
   pb.MoveSecretsRequest? moved;
   pb.DeleteSecretsRequest? deleted;
+  var groups = [pb.SecretGroup(id: 'g', name: 'Work')];
 
   @override
-  ResponseFuture<pb.SecretsReply> listSecrets(pb.Empty request, {CallOptions? options}) => _Reply(
-    pb.SecretsReply(
-      groups: [pb.SecretGroup(id: 'g', name: 'Work')],
-      entries: entries,
-    ),
-  );
+  ResponseFuture<pb.SecretsReply> listSecrets(pb.Empty request, {CallOptions? options}) =>
+      _Reply(pb.SecretsReply(groups: groups, entries: entries));
 
   @override
   ResponseFuture<pb.SecretsChangedReply> moveSecrets(pb.MoveSecretsRequest request, {CallOptions? options}) {
@@ -84,6 +81,20 @@ Future<void> _tap(WidgetTester tester, Finder f) async {
 }
 
 void main() {
+  testWidgets('many groups on a desktop: they scroll, the title and the new-group button stay', (tester) async {
+    final api = _Api()..groups = [for (var i = 0; i < 40; i++) pb.SecretGroup(id: 'g$i', name: 'Group $i')];
+    await _show(tester, _Core(api), const Size(1280, 500));
+    expect(tester.takeException(), isNull);
+    final add = find.text('New group');
+    expect(add, findsOneWidget);
+    expect(tester.getRect(add).bottom, lessThanOrEqualTo(500));
+    final title = tester.getRect(find.text('GROUPS'));
+    await tester.drag(find.text('Group 3'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('GROUPS')), title);
+    expect(tester.getRect(add).bottom, lessThanOrEqualTo(500));
+  });
+
   for (final size in const [Size(1280, 800), Size(360, 800)]) {
     final at = 'at ${size.width.toInt()} px';
 

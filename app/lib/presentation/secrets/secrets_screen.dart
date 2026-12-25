@@ -52,6 +52,8 @@ class _SecretsScreenState extends State<SecretsScreen> {
   TotpCodes? _codes; // while a list that shows codes is open
   final _expanded = <String>{}; // server rows showing their passwords
   final _query = TextEditingController();
+  final _groupScroll = ScrollController(); // desktop: the groups column
+  final _tableScroll = ScrollController(); // desktop: the list's rows
 
   late final CoreCubit _core;
 
@@ -75,6 +77,8 @@ class _SecretsScreenState extends State<SecretsScreen> {
   @override
   void dispose() {
     _query.dispose();
+    _groupScroll.dispose();
+    _tableScroll.dispose();
     _codes?.dispose();
     super.dispose();
   }
@@ -434,15 +438,21 @@ class _SecretsScreenState extends State<SecretsScreen> {
       selected: _group,
       showNone: showNone,
       count: _count,
-      onSelect: (id) => setState(() {
-        _group = id;
-        _picked.clear();
-      }),
+      onSelect: (id) {
+        setState(() {
+          _group = id;
+          _picked.clear();
+        });
+        if (_tableScroll.hasClients) _tableScroll.jumpTo(0);
+      },
       onAdd: readOnly ? null : () => _editGroup(),
       horizontal: hm.mobile,
+      scroll: hm.mobile ? null : _groupScroll,
     );
     final table = HmTable<pb.SecretEntry>(
       items: shown,
+      fill: true, // desktop: only the rows scroll
+      scrollController: _tableScroll,
       isPicked: readOnly ? null : (e) => _picked.contains(e.id),
       onPick: readOnly
           ? null
@@ -548,6 +558,23 @@ class _SecretsScreenState extends State<SecretsScreen> {
       value: _tab,
       onChanged: _setTab,
     );
+    final header = <Widget>[
+      HmPageTitle(tr('Passwords', 'Пароли')),
+      modes,
+      if (readOnly)
+        HmBanner(
+          tr(
+            'No storage is available: this is the copy kept on this device. Codes and passwords can be read; changes are possible once storages are back.',
+            'Хранилища недоступны: показана копия на этом устройстве. Коды и пароли можно читать; изменения — когда хранилища вернутся.',
+          ),
+          tone: HmTone.warning,
+        ),
+      if (_broken > 0)
+        HmBanner(
+          tr('$_broken records could not be opened with this vault’s key.', 'Не удалось открыть записей: $_broken (не тот ключ vault).'),
+          tone: HmTone.error,
+        ),
+    ];
     return BlocListener<CoreCubit, CoreState>(
       listenWhen: (a, b) =>
           a.treeRev != b.treeRev || a.secretsRev != b.secretsRev || (a.state?.ready ?? false) != (b.state?.ready ?? false),
@@ -555,41 +582,9 @@ class _SecretsScreenState extends State<SecretsScreen> {
       child: Column(
         children: [
           Expanded(
-            child: HmPage(
-              onRefresh: () => _load(quiet: true),
-              children: [
-                HmPageTitle(tr('Passwords', 'Пароли')),
-                modes,
-                if (readOnly)
-                  HmBanner(
-                    tr(
-                      'No storage is available: this is the copy kept on this device. Codes and passwords can be read; changes are possible once storages are back.',
-                      'Хранилища недоступны: показана копия на этом устройстве. Коды и пароли можно читать; изменения — когда хранилища вернутся.',
-                    ),
-                    tone: HmTone.warning,
-                  ),
-                if (_broken > 0)
-                  HmBanner(
-                    tr(
-                      '$_broken records could not be opened with this vault’s key.',
-                      'Не удалось открыть записей: $_broken (не тот ключ vault).',
-                    ),
-                    tone: HmTone.error,
-                  ),
-                if (hm.mobile) ...[
-                  groupList,
-                  table,
-                ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(width: 240, child: groupList),
-                      SizedBox(width: hm.gapMd),
-                      Expanded(child: table),
-                    ],
-                  ),
-              ],
-            ),
+            child: hm.mobile
+                ? HmPage(onRefresh: () => _load(quiet: true), children: [...header, groupList, table])
+                : _desktop(hm, header, groupList, table),
           ),
           if (picked.isNotEmpty)
             _BulkBar(
@@ -738,6 +733,41 @@ class _SecretsScreenState extends State<SecretsScreen> {
     pb.SecretKind.SECRET_VPN => e.vpnSubtitle,
     _ => e.username.isNotEmpty ? e.username : e.url,
   };
+
+  /// Desktop: the title, tabs and banners stay put; of the groups and of
+  /// the list only their rows scroll, each on its own ([HmTable.fill]).
+  Widget _desktop(Hm hm, List<Widget> header, Widget groupList, Widget table) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(hm.pageX, hm.pageY, hm.pageX, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final w in header) ...[w, SizedBox(height: hm.gapLg)],
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 240,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: hm.pageBottom),
+                    child: groupList,
+                  ),
+                ),
+                SizedBox(width: hm.gapMd),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: hm.pageBottom),
+                    child: table,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// What to do with the ticked entries. It stays under the scrolled list,
@@ -988,6 +1018,7 @@ class _GroupList extends StatelessWidget {
     required this.onSelect,
     required this.onAdd,
     required this.horizontal,
+    this.scroll,
   });
 
   final List<pb.SecretGroup> groups;
@@ -997,6 +1028,10 @@ class _GroupList extends StatelessWidget {
   final ValueChanged<String> onSelect;
   final VoidCallback? onAdd; // null: no new groups (read only)
   final bool horizontal;
+
+  /// Desktop, in a bounded height: only the groups scroll, the title and
+  /// the new-group button stay in view.
+  final ScrollController? scroll;
 
   @override
   Widget build(BuildContext context) {
@@ -1033,13 +1068,27 @@ class _GroupList extends StatelessWidget {
         ),
       );
     }
+    final tiles = [for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 4), child: w)];
     return HmCard(
       padding: const EdgeInsets.all(12),
+      fill: scroll != null,
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 8), child: HmSectionTitle(tr('Groups', 'Группы'))),
-          for (final w in items) Padding(padding: const EdgeInsets.only(bottom: 4), child: w),
+          if (scroll == null)
+            ...tiles
+          else
+            Flexible(
+              child: Scrollbar(
+                controller: scroll,
+                child: SingleChildScrollView(
+                  controller: scroll,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: tiles),
+                ),
+              ),
+            ),
           if (onAdd != null) ...[
             const SizedBox(height: 8),
             HmButton(tr('New group', 'Новая группа'), icon: Icons.create_new_folder_outlined, onPressed: onAdd),
